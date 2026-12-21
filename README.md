@@ -1,9 +1,9 @@
 # 🐠 Underwater
 
 You are a freelance underwater wildlife photographer. Dive, find things nobody
-has a picture of, and bring the film home.
+has a picture of, and bring the pictures home.
 
-<img width="700" alt="A diver in the fog of war beside a field of red jellyfish, with air, suit and energy gauges, film left, and the lens naming what it is looking at" src="media/screenshot.png">
+<img width="700" alt="A diver under a rock overhang on the reef, in a circle of light whose edge dissolves into the dark, with red and purple fish, corals on the sand, gauges for air, suit and energy, and the lens naming what it is looking at" src="media/screenshot.png">
 
 **▶ [Play it in your browser](https://stammer.dev/underwater/)**  
 **⬇ [Download for macOS, Windows or Linux](https://github.com/rstammer/underwater/releases/latest)**
@@ -15,45 +15,70 @@ for the joy of learning how to make games.
 
 ## What it is
 
-A 2D pixel-art sea, generated as you swim: sandbanks, kelp forests, reefs and
-trenches, walkable islands with tunnel systems inside them, and a blue whale out
-in the clear water if you go looking. Twenty-two species live in it, each in its
-own biome and depth band — the rarest of them at or below what your suit is
-rated for, so the last pages of the book cost real risk.
+A 2D pixel-art sea, generated as you swim: sandbanks, kelp forests, reefs,
+jellyfish fields, a wreck, open blue water and the trenches under it, walkable
+islands with tunnel systems inside them, and a blue whale out in the clear
+water if you go looking. Thirty-nine species live in it, each in its own sea
+and depth band — the rarest of them at or below what your suit is rated for, so
+the last pages of the book cost real risk.
+
+<img width="49%" alt="An island at noon: a beach, palms and trees over a rock face, and a stall with surfboards beside it" src="media/island.png"> <img width="49%" alt="The open sea at dusk, the sun low in an orange and violet sky and its light broken up on the water" src="media/evening.png">
+
+The sky is painted by the hour, the sea floor and the far ridges slide past
+each other as you swim, and down below you see as far as the water lets you:
+a circle of light whose edge laps like water.
 
 The camera is the point of all of it:
 
-- **A photograph is a crop, not a snapshot.** Hold the shutter and a frame opens
-  wide and closes steadily; letting go is the picture. Getting the animal large,
-  whole and centred is the skill, and holding on too long clips it.
+- **A photograph is a crop, not a snapshot.** `F` brings the camera up: you hang
+  still and the arrows move the frame instead of you. Hold `F` and the frame
+  closes steadily; letting go is the picture. Getting the animal large, whole
+  and centred is the skill, and holding on too long clips it.
 - **Several of a kind in one frame is a group shot** — worth more, and released
   earlier, because the group needs a wider frame than one fish does.
 - **Fish are shy.** Moving scares them off; keeping still brings them to you. A
   perfect frame is nearer than they will let you swim, so photography here is
   patience rather than chasing.
-- **Film is exposed, not banked.** A roll only becomes pages in the Artenbuch
-  when it is developed at the boat. Drown out there and the roll goes with you —
-  the book does not.
+- **Pictures are on the card, not in the book.** The camera holds twelve, more
+  with a better card. They only become pages in the Artenbuch, and prints in
+  your album, once they are brought aboard. Drown out there and the card goes
+  with you — the book does not.
+- **A magazine wants something every morning.** One job a day: a particular
+  animal, a school of six in one frame, something from the deep, something at
+  dusk, three species on one card. It pays on top of what the pictures fetch.
 
 Around that: air and suit pressure as two clocks, energy as a third that makes a
-day, sleeping on the boat to end one, finds on the sea floor to sell, and a shop
-on an island where the money turns into better gear.
+day, sleeping on the boat to end one, finds on the sea floor to sell, a shop on
+an island where the money turns into better gear, and music that changes with
+how deep you are.
+
+<img width="700" alt="Aboard: the deck page of the boat's screen, with the day and its job on the left, the boat in the middle and a list of everything you can do with its key on the right" src="media/deck.png">
 
 ## Controls
 
 | | |
 |---|---|
 | Arrows / WASD / gamepad | swim — and walk, ashore |
-| **Hold `F`** | the shutter. The frame closes while you hold it; **letting go takes the picture** |
-| `F` at the boat | develop the roll (darkroom) |
-| Space | sprint underwater (costs air, blurs photos) · jump on land |
-| `E` | pick up a find · move things between pack and hold in the boat screen |
-| `L` | the boat screen: logbook, hold, Artenbuch (`Tab` turns the page) · and the shop, at the shop island |
-| `I` | at the boat: stow everything at once |
-| `S` | at the boat: sleep, and end the day |
-| `Esc` | pause · back out of a screen |
+| `F` | bring the camera up. Then the arrows move the frame, **holding `F` closes it and letting go takes the picture** |
+| Space | with the camera up: open the frame out again · otherwise sprint underwater (costs air) · jump on land |
+| `E` | pick up a find · talk to somebody ashore |
+| `L` | at the boat: go aboard · at the shop island: the shop |
+| `Esc` | pause · put the camera down · back out of a screen |
 | `Enter` | confirm |
-| `Q` | at the boat: quit |
+
+Aboard, the boat's screen takes the whole window. It opens on the deck, which
+lists what the boat does for you and the key for each:
+
+| | |
+|---|---|
+| `F` | unload the pictures (staying beside the boat for a moment does it too) |
+| `T` | read the day's job |
+| `I` | stow everything you are carrying |
+| `E` | cast off and move the boat · on the hold page: move a find between pack and hold |
+| `S` | sleep, and end the day |
+| `Q` | quit |
+| `Tab` · `1`–`7` | the other pages: hold, Artenbuch, album, jobs, logbook, gear |
+| `L` · `Esc` | back into the water |
 
 There is a touch layout too — joystick and buttons appear as soon as a finger
 touches the screen, so it plays on a phone.
@@ -140,7 +165,7 @@ bin/test                        # the whole suite
 bin/test tests/framing_tests.rb # one file
 ```
 
-827 tests across 57 files, run headless in DragonRuby's own test runner.
+1000 tests across 66 files, run headless in DragonRuby's own test runner.
 `bin/test` wraps it because `--test` always exits 0, which is no use to anyone
 who wants to know whether the tests passed.
 
@@ -152,8 +177,11 @@ I used in my game, like
 * [SpearFishing by Szym](https://nszym.itch.io/spearfishing-assets-pack)
 * [PixelArt Diver by Daniel Kole](https://dkproductions.itch.io/pixel-art-diver)
 
-Everything else — decor, crabs, jellyfish, items, the boat, the diver on land —
-is generated from ASCII art and a palette by the scripts in `tools/`.
+Everything else is generated by the scripts in `tools/`: decor, crabs,
+jellyfish, items, the boat, the diver on land and the newer fish from ASCII art
+and a palette, and the sky, the rock faces, the sea floor and the edge of the
+dark as dithered textures the game tints. The music is written in
+[Sonic Pi](https://sonic-pi.net); its sources are in `music/`.
 
 ## Building a web (HTML5 / WASM) version
 
