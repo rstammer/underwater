@@ -40,6 +40,7 @@ require "app/world/island_world.rb"
 require "app/world/world_stream.rb"
 require "app/world/world_renderer.rb"
 require "app/world/backdrop.rb"
+require "app/world/scenery.rb"
 require "app/world/items.rb"
 require "app/world/photography.rb"
 require "app/world/framing.rb"
@@ -1301,9 +1302,11 @@ class Game
     return if at_open_surface? # no fog at the surface — there's daylight up here
 
     biome = current_world.biome
+    color = fog_color(biome)
     outputs.sprites << FogOfWar.new(state.diver,
-                                    radius: fog_radius(biome),
-                                    color: fog_color(biome)).to_a
+                                    radius: fog_radius(biome) + fog_pad(fog_radius(biome)),
+                                    color: color).to_a
+    outputs.sprites << fog_edge(fog_radius(biome), color)
   end
 end
 

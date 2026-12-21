@@ -1,0 +1,402 @@
+# What the sea and the sky are made of, beyond flat colour. Reopens Game.
+#
+# The world used to be painted in plain fields: one blue for the sky, bands of
+# one colour each for the water, a sand-coloured step for the floor. This file
+# is everything laid over and behind those fields to make it a place — a sky
+# that knows the hour, light falling through the water, ground standing far off
+# behind the ground you can reach, things hanging in the water, grain on the
+# sand.
+#
+# The rule that keeps it affordable: **a picture, not a loop.** Every piece here
+# is one of the textures tools/make_scenery_sprites.rb paints, stretched or
+# tiled with a handful of sprites. The sky is two sprites, not four hundred
+# rects. The browser build pays per primitive, and the whole of this file comes
+# to a few dozen.
+class Game
+  SCENERY = "sprites/scenery/"
+  SKY_NAMES = %w[morgen vormittag mittag nachmittag abend nacht].freeze
+  SKY_FADE = 0.4 # the last share of an hour over which the next sky comes up
+  SKY_SCALE = 4
+  SKY_W = 320 * SKY_SCALE
+  SKY_H = 180 * SKY_SCALE
+
+  # --- the hour ---------------------------------------------------------------
+
+  # How much of the day is gone, 0 at waking to 1 at the end of the night. The
+  # day *is* the energy (see time_of_day), so this is the same clock read finely.
+  def day_progress
+    energy = state.energy || ENERGY_MAX
+    ((ENERGY_MAX - energy) / ENERGY_MAX.to_f).clamp(0.0, 1.0)
+  end
+
+  # Which sky is up, and how far the next one has come in over it (0..1).
+  def sky_blend
+    last = SKY_NAMES.length - 1
+    at = day_progress * SKY_NAMES.length
+    phase = at.floor
+    phase = last if phase > last
+    return [phase, 0.0] if phase == last
+
+    [phase, ((at - phase - (1.0 - SKY_FADE)) / SKY_FADE).clamp(0.0, 1.0)]
+  end
+
+  # A colour that changes through the day: one entry per sky, blended across
+  # the same fade the skies use, so nothing in the picture changes hour alone.
+  def by_the_hour(table)
+    phase, fade = sky_blend
+    from = table[phase]
+    to = table[phase + 1] || from
+    [from[0] + (to[0] - from[0]) * fade,
+     from[1] + (to[1] - from[1]) * fade,
+     from[2] + (to[2] - from[2]) * fade]
+  end
+
+  # What the hour does to everything the daylight falls on — the water, the
+  # sand, the rock. Full and plain until the afternoon, warm and dimmer at dusk,
+  # blue and dark at night. Sight is *not* shortened by it (see fog_radius): the
+  # night is a colour, not a handicap.
+  DAY_SHADE = [[1.0, 1.0, 1.0], [1.0, 1.0, 1.0], [1.0, 1.0, 1.0],
+               [1.0, 0.98, 0.95], [0.94, 0.8, 0.88], [0.5, 0.57, 0.8]].freeze
+
+  def day_shade
+    by_the_hour(DAY_SHADE)
+  end
+
+  def shaded(color)
+    shade = day_shade
+    [(color[0] * shade[0]).to_i, (color[1] * shade[1]).to_i, (color[2] * shade[2]).to_i]
+  end
+
+  # --- the sky -----------------------------------------------------------------
+
+  SUN_TINT = [[255, 224, 170], [255, 246, 208], [255, 252, 234],
+              [255, 240, 190], [255, 156, 96], [255, 156, 96]].freeze
+  CLOUD_TINT = [[255, 226, 214], [255, 255, 255], [255, 255, 255],
+                [255, 246, 230], [255, 168, 150], [62, 76, 124]].freeze
+  # Each: picture, its size, where along the sky it starts, how far above the
+  # horizon it hangs, how fast it drifts, how much it gives to the camera.
+  CLOUDS = [
+    ["cloud_2", 96, 18, 140, 250, 0.045, 0.030],
+    ["cloud_1", 72, 22, 620, 170, 0.070, 0.045],
+    ["cloud_4", 120, 12, 980, 84, 0.030, 0.020],
+    ["cloud_3", 44, 14, 380, 118, 0.055, 0.035],
+    ["cloud_4", 120, 12, 60, 46, 0.022, 0.015],
+    ["cloud_3", 44, 14, 1180, 300, 0.080, 0.050],
+  ].freeze
+
+  # Everything above the waterline: the sky for this hour with the next one
+  # coming up through it, the sun or the moon, and the clouds. Empty while the
+  # camera rests deep and there is no sky in the picture.
+  def sky_fill
+    waterline = WATERLINE_Y - state.camera_y
+    return [] if waterline >= SCREEN_HEIGHT
+
+    phase, fade = sky_blend
+    sprites = [sky_sprite(phase, waterline, 255)]
+    sprites << sky_sprite(phase + 1, waterline, (fade * 255).to_i) if fade > 0
+    sprites << sky_light(waterline)
+    sprites.concat(sky_clouds(waterline))
+    sprites
+  end
+
+  def sky_sprite(phase, waterline, alpha)
+    { x: 0, y: waterline, w: SKY_W, h: SKY_H, path: "#{SCENERY}sky_#{SKY_NAMES[phase]}.png", a: alpha }
+  end
+
+  # The sun climbs out of the east, stands high at noon and is low and orange
+  # in the west by evening; after that it is the moon's sky.
+  def sky_light(waterline)
+    day = day_progress * SKY_NAMES.length / (SKY_NAMES.length - 1) # 0..1 across the daylight
+    if day >= 1.0
+      return { x: 930, y: waterline + 250, w: 96, h: 96, path: "#{SCENERY}moon.png",
+               anchor_x: 0.5, anchor_y: 0.5 }
+    end
+
+    tint = by_the_hour(SUN_TINT)
+    { x: 170 + day * 940, y: waterline + 66 + Math.sin(day * Math::PI) * 236,
+      w: 144, h: 144, path: "#{SCENERY}sun.png", anchor_x: 0.5, anchor_y: 0.5,
+      r: tint[0], g: tint[1], b: tint[2] }
+  end
+
+  def sky_clouds(waterline)
+    tint = by_the_hour(CLOUD_TINT)
+    CLOUDS.map do |name, w, h, start, height, drift, give|
+      wide = w * SKY_SCALE
+      lap = SCREEN_WIDTH + wide
+      x = (start + Kernel.tick_count * drift - state.camera_x * give) % lap - wide
+      { x: x, y: waterline + height, w: wide, h: h * SKY_SCALE, path: "#{SCENERY}#{name}.png",
+        r: tint[0], g: tint[1], b: tint[2] }
+    end
+  end
+
+  # --- where the sea meets the air ------------------------------------------------
+
+  SURFACE_TILE = 640 # the crest picture, drawn twice its size
+  SURFACE_INK = [226, 242, 250]
+
+  # The bright line where water meets sky: a thin flat line for the eye to hold
+  # on to, and two crests riding along it in opposite directions, which is all
+  # it takes for the line to look like it is moving.
+  def surface_line
+    y = WATERLINE_Y - state.camera_y
+    ink = shaded(SURFACE_INK)
+    line = [{ x: 0, y: y - 1, w: grid.w, h: 3, r: ink[0], g: ink[1], b: ink[2], path: :solid }]
+    line.concat(crests(y - 9, Kernel.tick_count * 0.35, 255, ink))
+    line.concat(crests(y - 13, -Kernel.tick_count * 0.2 + 250, 120, ink))
+  end
+
+  def crests(y, drift, alpha, ink)
+    left = -((state.camera_x + drift) % SURFACE_TILE)
+    (0..2).map do |i|
+      { x: left + i * SURFACE_TILE, y: y, w: SURFACE_TILE, h: 12, path: "#{SCENERY}surface.png",
+        a: alpha, r: ink[0], g: ink[1], b: ink[2] }
+    end
+  end
+
+  # --- the water itself -------------------------------------------------------------
+
+  SEA_EASE = 0.04 # how much of the way to a new sea's colours is covered per tick
+
+  # The colours of the water he is in, top and bottom. They belong to the biome,
+  # but they are *eased* towards it: swimming from the sandbank into the kelp
+  # the sea turns green over a few seconds, where it used to switch.
+  def sea_palette
+    biome = current_world.biome
+    key = [biome.name, Kernel.tick_count]
+    return state.sea_palette if state.sea_palette_at == key
+
+    old = state.sea_palette
+    fresh = [biome.water_top, biome.water_bottom]
+    # The first look at any sea is that sea — and so is a jump across the map.
+    eased = old && state.sea_palette_tick == Kernel.tick_count - 1 ? ease_palette(old, fresh) : fresh
+    state.sea_palette_tick = Kernel.tick_count
+    state.sea_palette_at = key
+    state.sea_palette = eased
+  end
+
+  def ease_palette(old, fresh)
+    (0..1).map do |end_|
+      (0..2).map { |i| old[end_][i] + (fresh[end_][i] - old[end_][i]) * SEA_EASE }
+    end
+  end
+
+  # The sea's colour at a world y: the eased palette, bright at the top and deep
+  # below, dimmed toward the abyss and shaded by the hour.
+  def sea_color_at(world_y)
+    top, bottom = sea_palette
+    below = WATERLINE_Y - world_y
+    below = 0 if below < 0
+    t = below / WATER_TWILIGHT.to_f
+    t = 1.0 if t > 1.0
+    dim = light_at(world_y)
+    shade = day_shade
+
+    (0..2).map { |i| ((bottom[i] + (top[i] - bottom[i]) * (1.0 - t)) * dim * shade[i]).to_i }
+  end
+
+  SEAM_H = 20
+
+  # Water fills the whole screen in bands, each the colour of the depth it
+  # shows, so the gradient stays put in the world as you dive through it. Where
+  # two bands meet, the upper one is dithered down into the lower: sixteen
+  # colours' worth of gradient, drawn the way sixteen colours had to.
+  def world_water(_world)
+    band_h = SCREEN_HEIGHT / WATER_BANDS
+    colours = (0..WATER_BANDS).map { |i| sea_color_at(i * band_h + state.camera_y) }
+    water = []
+    (0...WATER_BANDS).each do |i|
+      c = colours[i]
+      water << { x: 0, y: i * band_h, w: grid.w, h: band_h + 1, r: c[0], g: c[1], b: c[2], path: :solid }
+    end
+    (0...WATER_BANDS).each do |i|
+      above = colours[i + 1]
+      next if above == colours[i] # nothing to blend: the abyss is one colour
+
+      water << { x: 0, y: (i + 1) * band_h - SEAM_H, w: grid.w, h: SEAM_H, path: "#{SCENERY}seam.png",
+                 r: above[0], g: above[1], b: above[2] }
+    end
+    water
+  end
+
+  # --- depth: what stands and hangs behind the things you can reach ---------------
+
+  RIDGES = { "Sandbank" => "dunes", "Riff" => "reef", "Kelpwald" => "kelp",
+             "Tiefsee" => "spires", "Wrack" => "spires", "Quallenfeld" => "dunes" }.freeze
+  RIDGE_TILE = 1280 # a ridge picture is 640 wide and drawn twice its size
+  RIDGE_TALL = 300
+  # Two ranks: how much of the camera's travel each follows, how far above the
+  # sea floor it stands, where along itself it starts, and how much of the
+  # water's own colour it keeps (the farther, the more it is just water).
+  RIDGE_RANKS = [[0.16, 104, 410, 0.9], [0.38, 30, 0, 0.76]].freeze
+  RIDGE_FADE = 5      # alpha per tick a ridge comes or goes by
+  FLOOR_EASE = 0.05   # how quickly the far ground follows the floor under him
+
+  # Everything behind the sea floor and in front of the water: the far ground,
+  # the light from above, the specks. Drawn straight after the water, so the
+  # sky, the floor, the rock and the fog all still cover it where they should.
+  def sea_depth
+    return [] unless submerged_visible?
+
+    follow_the_sea
+    far_ground + light_shafts + specks
+  end
+
+  # The two things that ease rather than jump: which ridge stands back there,
+  # and how high the ground it stands on is.
+  def follow_the_sea
+    return if state.sea_followed_at == Kernel.tick_count
+
+    state.sea_followed_at = Kernel.tick_count
+    floor = WorldGenerator.floor_y_at(state.diver_global_x)
+    state.far_floor = state.far_floor ? state.far_floor + (floor - state.far_floor) * FLOOR_EASE : floor
+
+    kind = RIDGES[current_world.biome.name]
+    state.ridges ||= []
+    state.ridges.each { |ridge| ridge[:alpha] += ridge[:kind] == kind ? RIDGE_FADE : -RIDGE_FADE }
+    state.ridges.each { |ridge| ridge[:alpha] = 255 if ridge[:alpha] > 255 }
+    state.ridges = state.ridges.select { |ridge| ridge[:alpha] > 0 }
+    return if kind.nil? || state.ridges.any? { |ridge| ridge[:kind] == kind }
+
+    # The first ridge of a dive is simply there; one met by swimming fades in.
+    state.ridges << { kind: kind, alpha: state.ridges.empty? && !state.ridge_seen ? 255 : RIDGE_FADE }
+    state.ridge_seen = true
+  end
+
+  def far_ground
+    (state.ridges || []).flat_map do |ridge|
+      RIDGE_RANKS.flat_map { |rank| ridge_rank(ridge, rank) }
+    end
+  end
+
+  def ridge_rank(ridge, rank)
+    follows, rise, start, water = rank
+    y = state.far_floor + rise - 60 - state.camera_y
+    return [] if y >= SCREEN_HEIGHT || y + RIDGE_TALL <= 0
+
+    sea = sea_color_at(state.far_floor + rise + 80)
+    left = -((state.camera_x * follows + start) % RIDGE_TILE)
+    (0..1).map do |i|
+      { x: left + i * RIDGE_TILE, y: y, w: RIDGE_TILE, h: RIDGE_TALL,
+        path: "#{SCENERY}ridge_#{ridge[:kind]}.png", a: ridge[:alpha],
+        r: sea[0] * water, g: sea[1] * water, b: sea[2] * water }
+    end
+  end
+
+  RAYS_TILE = 1280
+  RAYS_TALL = 600
+  RAY_INK = [[255, 232, 190], [255, 250, 226], [255, 255, 240],
+             [255, 244, 206], [255, 170, 120], [120, 150, 220]].freeze
+  RAY_POWER = [44, 54, 62, 52, 40, 12].freeze # how strong, by the hour (as alpha)
+
+  # Daylight coming down through the surface. It hangs from the waterline, sways
+  # a little and breathes a little, and at night there is next to none of it.
+  def light_shafts
+    top = WATERLINE_Y - state.camera_y
+    return [] if top <= 0 || top - RAYS_TALL >= SCREEN_HEIGHT
+
+    phase, fade = sky_blend
+    power = RAY_POWER[phase] + ((RAY_POWER[phase + 1] || RAY_POWER[phase]) - RAY_POWER[phase]) * fade
+    power *= 0.82 + 0.18 * Math.sin(Kernel.tick_count / 70.0)
+    ink = by_the_hour(RAY_INK)
+    sway = Math.sin(Kernel.tick_count / 240.0) * 36
+    left = -((state.camera_x * 0.55 + sway) % RAYS_TILE)
+    (0..1).map do |i|
+      { x: left + i * RAYS_TILE, y: top - RAYS_TALL, w: RAYS_TILE, h: RAYS_TALL,
+        path: "#{SCENERY}rays.png", a: power, r: ink[0], g: ink[1], b: ink[2] }
+    end
+  end
+
+  SPECK_INK = [214, 236, 226]
+  SNOW_INK = [150, 196, 230]
+
+  # What hangs in the water: plankton that drifts with the current near the
+  # top, and snow that falls and falls further down. Two sheets at two
+  # distances; the nearer one is coarser, slower and fainter.
+  def specks
+    deep = (1.0 - light_at(state.depth_y)) / ABYSS_DIM # 0 in daylight, 1 in the abyss
+    ink = (0..2).map { |i| SPECK_INK[i] + (SNOW_INK[i] - SPECK_INK[i]) * deep }
+    tick = Kernel.tick_count
+    sheet(0.62, tick * 0.11, tick * (0.03 + deep * 0.2), 2, 70 + deep * 40, ink) +
+      sheet(0.34, tick * 0.05 + 300, tick * (0.02 + deep * 0.12) + 200, 4, 46, ink)
+  end
+
+  # One sheet of specks, as the (up to four) copies it takes to cover the screen
+  # from wherever the camera stands.
+  def sheet(follows, drift_x, drift_y, scale, alpha, ink)
+    w = 640 * scale
+    h = 360 * scale
+    left = -((state.camera_x * follows + drift_x) % w)
+    bottom = -((state.camera_y * follows - drift_y) % h)
+    tiles = []
+    x = left
+    while x < SCREEN_WIDTH
+      y = bottom
+      while y < SCREEN_HEIGHT
+        tiles << { x: x, y: y, w: w, h: h, path: "#{SCENERY}motes.png", a: alpha,
+                   r: ink[0], g: ink[1], b: ink[2] }
+        y += h
+      end
+      x += w
+    end
+    tiles
+  end
+
+  # --- grain: the sand and the rock ---------------------------------------------------
+
+  GRAIN_TILE = 640 # texture px across; drawn twice the size
+  SAND_CAP = 28
+  ROCK_LIP = 28
+  ROCK_HANG = 10 # how far the ragged edge of a slab hangs below its flat bottom
+
+  # A strip of texture laid along the world, tinted. It is cut out of the
+  # picture at the world x it covers, so the pebbles stay where they are when
+  # the camera moves — and cut in two where it runs off the end of the picture.
+  def grain(name, x, y, w, h, color)
+    wide = w.idiv(2)
+    return [] if wide < 1
+
+    from = (x + state.camera_x).floor.idiv(2) % GRAIN_TILE
+    first = [wide, GRAIN_TILE - from].min
+    strip = [{ x: x, y: y, w: first * 2, h: h, path: "#{SCENERY}#{name}.png",
+               source_x: from, source_y: 0, source_w: first, source_h: h / 2,
+               r: color[0], g: color[1], b: color[2] }]
+    return strip if first == wide
+
+    strip << { x: x + first * 2, y: y, w: (wide - first) * 2, h: h, path: "#{SCENERY}#{name}.png",
+               source_x: 0, source_y: 0, source_w: wide - first, source_h: h / 2,
+               r: color[0], g: color[1], b: color[2] }
+  end
+
+  # A terrace colour as sand() would tint it: strata shade, depth, hour.
+  def lit(color, shade, dim)
+    hour = day_shade
+    [((color[0] + shade) * dim * hour[0]).to_i,
+     ((color[1] + shade) * dim * hour[1]).to_i,
+     ((color[2] + shade) * dim * hour[2]).to_i]
+  end
+
+  # --- the edge of the dark ----------------------------------------------------------------
+
+  # The blocks start further out than the sight radius, because the soft edge
+  # takes the outer part of the clear circle for its dither. In proportion: a
+  # wide view gets a wide edge, and the tight dark of the abyss a narrow one.
+  def fog_pad(radius)
+    radius * 0.22 + 24
+  end
+
+  # The dark is still built of blocks (see FogOfWar) — it has to be, the terrain
+  # behind it is skipped on the strength of it being opaque. This lies over the
+  # staircase the blocks end in: clear in the middle, dithering up to solid
+  # before the first step, and reaching out past the last one.
+  #
+  # The blocks are decided by their bottom-left corners, so the hole they leave
+  # sits half a cell up and to the right of the diver; the edge is centred on
+  # the hole, not on him. The picture is solid from 0.72 of its half-width,
+  # which is inside the innermost step for any radius the game has.
+  def fog_edge(radius, color)
+    half = radius + fog_pad(radius) + FogOfWar::CELL * 0.8
+    middle = FogOfWar::CELL / 2
+    { x: state.player_x + middle - half, y: state.player_y + middle - half, w: half * 2, h: half * 2,
+      path: "#{SCENERY}fog.png", r: color[0], g: color[1], b: color[2] }
+  end
+end

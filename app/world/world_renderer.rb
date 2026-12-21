@@ -107,7 +107,8 @@ class Game
     return nil if at_open_surface?
     return nil if state.aboard
 
-    reach = fog_radius(current_world.biome) + FogOfWar::CELL
+    radius = fog_radius(current_world.biome)
+    reach = radius + fog_pad(radius) + FogOfWar::CELL
     [state.player_x - reach, state.player_x + reach]
   end
 
@@ -125,7 +126,7 @@ class Game
   def fog_color(biome)
     b = biome.water_bottom
     dim = 0.45 * (0.35 + 0.65 * light_at(state.depth_y))
-    [(b[0] * dim).to_i, (b[1] * dim).to_i, (b[2] * dim).to_i]
+    shaded([b[0] * dim, b[1] * dim, b[2] * dim])
   end
 
   # Draw the visible slice of the world: water fills the screen (the diver's
@@ -134,6 +135,7 @@ class Game
   # scroll past, and the home boat if the starting segment is in view.
   def render_world
     outputs.sprites << world_water(current_world)
+    outputs.sprites << sea_depth # the far ground, the light, the specks — behind everything
     outputs.sprites << sky_fill
     # Distance, before anything near is drawn: the island has to occlude it.
     render_backdrop
@@ -260,22 +262,6 @@ class Game
                          path: sprite[:path] }
   end
 
-  # Daylight sky above the waterline, filling whatever the camera reveals once
-  # the diver rises. Empty (nothing to draw) while he's deep and the camera rests.
-  def sky_fill
-    waterline = WATERLINE_Y - state.camera_y
-    return [] if waterline >= SCREEN_HEIGHT
-
-    { x: 0, y: waterline, w: grid.w, h: SCREEN_HEIGHT - waterline,
-      r: 135, g: 206, b: 235, path: :solid }
-  end
-
-  # The bright line where water meets sky.
-  def surface_line
-    { x: 0, y: WATERLINE_Y - state.camera_y - 3, w: grid.w, h: 6,
-      r: 200, g: 230, b: 245, path: :solid }
-  end
-
   # How much daylight reaches a world y: full at the waterline, fading through
   # the twilight zone, essentially gone in the abyss. Water *and* sand read from
   # this, so the deep looks deep instead of just further down the same picture.
@@ -302,18 +288,6 @@ class Game
     (0..2).map { |i| ((bottom[i] + (top[i] - bottom[i]) * (1.0 - t)) * dim).to_i }
   end
 
-  # Water fills the whole screen; each band takes its colour from the world depth
-  # it currently shows, so the gradient stays put in the world as you dive
-  # through it. The sky is painted over the part above the waterline.
-  def world_water(world)
-    band_h = SCREEN_HEIGHT / WATER_BANDS
-    (0...WATER_BANDS).map do |i|
-      y = i * band_h
-      c = water_color_at(y + state.camera_y, world.biome)
-      { x: 0, y: y, w: grid.w, h: band_h + 1, r: c[0], g: c[1], b: c[2], path: :solid }
-    end
-  end
-
   # The sea floor, drawn as terraces: adjacent columns of the same height become
   # one solid filled downward from the sand surface, topped by a lighter cap.
   # Terraces vary in width and their heights snap to a grid, so the bottom reads
@@ -335,7 +309,9 @@ class Game
       shade = (top.idiv(WorldGenerator::FLOOR_STEP) % 5 - 2) * 4 # strata, not stripes
       dim = light_at(top)
       tiles << sand({ x: x, y: y - FLOOR_FILL_DEPTH, w: w, h: FLOOR_FILL_DEPTH }, body, shade, dim)
-      tiles << sand({ x: x, y: y - 4, w: w, h: 4 }, cap, shade, dim) # sunlit cap
+      # The sunlit top of it: a bright lip, ripples and pebbles, thinning out
+      # into the plain colour below.
+      tiles.concat(grain("sand", x, y - SAND_CAP, w, SAND_CAP, lit(cap, shade, dim)))
     end
     tiles
   end
@@ -343,10 +319,8 @@ class Game
   # A solid rect in a floor colour, tinted by its strata shade and dimmed by how
   # little daylight is left down there.
   def sand(rect, color, shade, dim)
-    rect.merge(r: ((color[0] + shade) * dim).to_i,
-               g: ((color[1] + shade) * dim).to_i,
-               b: ((color[2] + shade) * dim).to_i,
-               path: :solid)
+    tint = lit(color, shade, dim)
+    rect.merge(r: tint[0], g: tint[1], b: tint[2], path: :solid)
   end
 
   # How lit a slab of rock is, judged by the highest point of it you can see: an
@@ -429,8 +403,10 @@ class Game
     # regardless, it survived the clip above: a skerry's ceiling is 160 px below
     # the water, so from the surface every island trailed a four-pixel brown line
     # across the open sea in front of it, rock with no rock attached to it.
-    tiles << sand({ x: x, y: bottom - state.camera_y, w: w, h: 4 },
-                  world.biome.floor_colors[0], shade, dim) if bottom == rock[:ceiling]
+    if bottom == rock[:ceiling]
+      tiles.concat(grain("rock", x, bottom - state.camera_y - ROCK_HANG, w, ROCK_LIP,
+                         lit(world.biome.floor_colors[0], shade, dim)))
+    end
     tiles << sand({ x: x, y: rock[:crown] - state.camera_y - GREEN_CAP, w: w, h: GREEN_CAP },
                   GREEN, shade, 1.0) if grassy # grass on top of the island
   end
@@ -475,8 +451,7 @@ class Game
   # Decorations keep their own colour but lose light with depth, so nothing glows
   # down in the dark.
   def decor_tint(d, _world)
-    v = (255 * light_at(d[:y])).to_i
-    [v, v, v]
+    shaded([255 * light_at(d[:y])] * 3)
   end
 
   # Most decor stands still. Gulls don't — they drift over the coast on a long,
