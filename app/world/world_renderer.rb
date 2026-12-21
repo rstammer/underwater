@@ -304,24 +304,27 @@ class Game
     body = world.biome.floor_colors[1].map { |c| c - 14 }
     cap = world.biome.floor_colors[0]
     tiles = []
+    bodies = []
     each_run(world.floor) do |top, first_col, width|
       y = top - state.camera_y
       next if y < 0 || y - FLOOR_FILL_DEPTH > SCREEN_HEIGHT # this terrace is off screen
 
       x = first_col * World::COLUMN_WIDTH + dx
       w = width * World::COLUMN_WIDTH + 1
+      # Counted for the faces before the fog has its say, as the rock is.
+      bodies << [(x + state.camera_x).round, top - FLOOR_FILL_DEPTH, w, top - SAND_CAP / 2, FLOOR_FACE]
       next if behind_the_fog?(window, x, w)
 
       shade = (top.idiv(WorldGenerator::FLOOR_STEP) % 5 - 2) * 4 # strata, not stripes
       dim = light_at(top)
       tiles << sand({ x: x, y: y - FLOOR_FILL_DEPTH, w: w, h: FLOOR_FILL_DEPTH }, body, shade, dim)
-      tiles.concat(face((x + state.camera_x).round, top - FLOOR_FILL_DEPTH, w, FLOOR_FILL_DEPTH - SAND_CAP / 2,
-                        FLOOR_FACE))
       # The sunlit top of it: a bright lip, ripples and pebbles, thinning out
       # into the plain colour below.
       tiles.concat(grain("sand", x, y - SAND_CAP, w, SAND_CAP, lit(cap, shade, dim)))
     end
-    tiles
+    # The faces go on last, over the lips: one for each stretch of terraces of
+    # about a height, starting below the lowest lip among them.
+    tiles.concat(rock_faces(bodies, window))
   end
 
   # A solid rect in a floor colour, tinted by its strata shade and dimmed by how
