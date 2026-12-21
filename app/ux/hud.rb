@@ -445,7 +445,8 @@ class Game
     return "" unless job
     return "" if assignment_done?(job) # already on the film; no need to nag
 
-    shot = { key: species.key, flock: flock, quality: quality, sector: shot_sector }
+    shot = { key: species.key, flock: flock, quality: quality, sector: shot_sector,
+             depth: current_depth, night: dusk? }
     shot_satisfies?(job, shot) ? ASSIGNMENT_MARK : ""
   end
 

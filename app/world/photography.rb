@@ -263,13 +263,18 @@ class Game
     existing = state.film_roll.find { |shot| shot[:key] == key }
     unless existing
       return state.film_roll << { key: key, quality: quality, flock: flock,
-                                  day: state.day, sector: shot_sector }
+                                  day: state.day, sector: shot_sector,
+                                  depth: current_depth, night: dusk? }
     end
 
     existing[:quality] = quality if QUALITY_RANK[quality] > QUALITY_RANK[existing[:quality]]
     existing[:flock] = flock if quality != :unscharf && flock > (existing[:flock] || 1)
     existing[:day] = state.day
     existing[:sector] = shot_sector
+    # One entry per animal, so it keeps the best claim it has to each thing a
+    # job may ask: the deepest it was taken at, and whether any was at dusk.
+    existing[:depth] = current_depth if current_depth > existing[:depth].to_i
+    existing[:night] = true if dusk?
   end
 
   # What he just caught, as far as he can tell down here — which for something

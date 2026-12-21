@@ -83,6 +83,247 @@ class AssignmentTests
     assert.false! game.todays_assignment.nil?, "there is something he can be asked for"
   end
 
+  # --- more than four questions ------------------------------------------------
+
+  ALL_KINDS = %i[species flock shore sector perfect big small family rare variety deep night biome].freeze
+
+  # A diver who has seen everything and been everywhere.
+  def old_hand(args)
+    sight_everything(args)
+    args.state.log_best = 140
+    args.state.charted_west = -6
+    args.state.charted_east = 8
+  end
+
+  def jobs_over(game, args, days)
+    (1..days).map do |day|
+      args.state.day = day
+      args.state.assignment = nil
+      game.todays_assignment
+    end
+  end
+
+  def test_an_old_hand_is_asked_every_kind_of_thing(args, assert)
+    game = at_sea(args)
+    old_hand(args)
+
+    kinds = jobs_over(game, args, 300).map { |job| job.kind }.uniq
+
+    ALL_KINDS.each do |kind|
+      assert.true! kinds.include?(kind), "nobody ever rang about a #{kind} job"
+    end
+  end
+
+  # The rule the first four kinds kept: never a job he could not go and do.
+  def test_a_beginner_is_only_asked_what_a_beginner_can_do(args, assert)
+    game = at_sea(args)
+    args.state.sighted = {}
+    args.state.log_best = 0
+
+    jobs_over(game, args, 120).each do |job|
+      assert.true! %i[shore sector variety night biome].include?(job.kind),
+                   "day #{args.state.day}: a #{job.kind} job for somebody who has seen nothing"
+      assert.true! job.count <= 3, "and no more than three animals asked of him" if job.kind == :variety
+    end
+  end
+
+  def test_a_job_about_size_needs_one_he_has_seen(args, assert)
+    game = at_sea(args)
+    args.state.sighted = { "burgunder" => true, "hornhering" => true } # neither big nor tiny
+    args.state.log_best = 0
+
+    kinds = jobs_over(game, args, 150).map { |job| job.kind }.uniq
+
+    assert.false! kinds.include?(:big), "nothing over a metre has shown itself yet"
+    assert.false! kinds.include?(:small)
+    assert.false! kinds.include?(:rare)
+    assert.false! kinds.include?(:family)
+  end
+
+  def test_a_deep_job_stays_above_where_he_has_been(args, assert)
+    game = at_sea(args)
+    sight_everything(args)
+    args.state.log_best = 55
+
+    deep = jobs_over(game, args, 300).select { |job| job.kind == :deep }
+
+    assert.false! deep.empty?, "there are deep jobs for somebody who has been to 55 m"
+    deep.each { |job| assert.true! job.count <= 55, "#{job.count} m asked of a 55 m diver" }
+  end
+
+  def test_a_biome_job_names_a_sea_on_the_chart(args, assert)
+    game = at_sea(args)
+    old_hand(args)
+
+    jobs = jobs_over(game, args, 300).select { |job| job.kind == :biome }
+
+    assert.false! jobs.empty?
+    jobs.each do |job|
+      assert.true! job.sector >= -6 && job.sector <= 8, "sector #{job.sector} is off the chart"
+      assert.equal! game.world_at(job.sector).biome.name, job.subject, "and the sector it points at is that sea"
+    end
+  end
+
+  def shot(key, quality: :gut, flock: 1, sector: 0, depth: 10, night: false)
+    { key: key, quality: quality, flock: flock, day: 1, sector: sector, depth: depth, night: night }
+  end
+
+  def test_a_perfect_job_takes_nothing_less(args, assert)
+    game = at_sea(args)
+    job = Assignment.new(kind: :perfect, species_key: "burgunder", fee: 100)
+
+    assert.false! game.shot_satisfies?(job, shot("burgunder", quality: :gut))
+    assert.false! game.shot_satisfies?(job, shot("hornhering", quality: :perfekt))
+    assert.true! game.shot_satisfies?(job, shot("burgunder", quality: :perfekt))
+  end
+
+  def test_a_big_job_wants_something_over_a_metre(args, assert)
+    game = at_sea(args)
+    job = Assignment.new(kind: :big, fee: 100)
+
+    assert.false! game.shot_satisfies?(job, shot("burgunder"))
+    assert.true! game.shot_satisfies?(job, shot("sandrochen"))
+    assert.true! game.shot_satisfies?(job, shot("blauwal"))
+  end
+
+  def test_a_small_job_wants_something_tiny(args, assert)
+    game = at_sea(args)
+    job = Assignment.new(kind: :small, fee: 100)
+
+    assert.false! game.shot_satisfies?(job, shot("burgunder"))
+    assert.true! game.shot_satisfies?(job, shot("garnele"))
+  end
+
+  def test_a_family_job_wants_one_of_the_family(args, assert)
+    game = at_sea(args)
+    crabs = Assignment.new(kind: :family, subject: "floor", fee: 100)
+    jellies = Assignment.new(kind: :family, subject: "drift", fee: 100)
+
+    assert.true! game.shot_satisfies?(crabs, shot("hummer"))
+    assert.false! game.shot_satisfies?(crabs, shot("mondqualle"))
+    assert.true! game.shot_satisfies?(jellies, shot("mondqualle"))
+  end
+
+  def test_a_rare_job_wants_something_rare(args, assert)
+    game = at_sea(args)
+    job = Assignment.new(kind: :rare, fee: 100)
+
+    assert.false! game.shot_satisfies?(job, shot("burgunder"))
+    assert.true! game.shot_satisfies?(job, shot("schildkroete"))
+  end
+
+  def test_a_deep_job_wants_the_depth(args, assert)
+    game = at_sea(args)
+    job = Assignment.new(kind: :deep, count: 60, fee: 100)
+
+    assert.false! game.shot_satisfies?(job, shot("burgunder", depth: 59))
+    assert.true! game.shot_satisfies?(job, shot("burgunder", depth: 60))
+  end
+
+  def test_a_night_job_wants_the_dusk(args, assert)
+    game = at_sea(args)
+    job = Assignment.new(kind: :night, fee: 100)
+
+    assert.false! game.shot_satisfies?(job, shot("burgunder", night: false))
+    assert.true! game.shot_satisfies?(job, shot("burgunder", night: true))
+  end
+
+  def test_a_biome_job_wants_a_picture_from_that_sea(args, assert)
+    game = at_sea(args)
+    here = game.world_at(4).biome.name
+    job = Assignment.new(kind: :biome, subject: here, sector: 4, fee: 100)
+    elsewhere = (-8..12).find { |sector| game.world_at(sector).biome.name != here }
+
+    assert.true! game.shot_satisfies?(job, shot("burgunder", sector: 4))
+    assert.false! game.shot_satisfies?(job, shot("burgunder", sector: elsewhere))
+  end
+
+  # The one job that is about the whole card rather than a single frame.
+  def test_a_variety_job_counts_different_animals_on_the_card(args, assert)
+    game = at_sea(args)
+    job = Assignment.new(kind: :variety, count: 3, fee: 100)
+
+    args.state.film_roll = [shot("burgunder"), shot("hornhering")]
+    assert.false! game.assignment_done?(job), "two are not three"
+
+    args.state.film_roll << shot("scalarus", quality: :unscharf)
+    assert.false! game.assignment_done?(job), "and a blurred third does not count"
+
+    args.state.film_roll << shot("taschenkrebs")
+    assert.true! game.assignment_done?(job)
+  end
+
+  # The star in the viewfinder: the frame that would finish the job.
+  def test_the_third_animal_is_the_one_that_counts(args, assert)
+    game = at_sea(args)
+    job = Assignment.new(kind: :variety, count: 3, fee: 100)
+    args.state.film_roll = [shot("burgunder"), shot("hornhering")]
+
+    assert.false! game.shot_satisfies?(job, shot("burgunder")), "one he already has adds nothing"
+    assert.true! game.shot_satisfies?(job, shot("taschenkrebs"))
+  end
+
+  def test_a_shot_remembers_how_deep_and_how_late(args, assert)
+    game = at_sea(args)
+    args.state.film_roll = []
+    args.state.depth_y = WATERLINE_Y - 42 * PIXELS_PER_METRE
+    args.state.energy = ENERGY_MAX * 0.1 # the day is nearly gone
+
+    game.store_shot("burgunder", :gut)
+
+    taken = args.state.film_roll.last
+    assert.equal! taken[:depth], 42
+    assert.equal! taken[:night], true
+  end
+
+  # One entry per species on the card, so the deepest and the latest of them is
+  # what the card can prove.
+  def test_a_second_frame_of_the_same_animal_keeps_the_better_claim(args, assert)
+    game = at_sea(args)
+    args.state.film_roll = []
+    args.state.energy = ENERGY_MAX
+    args.state.depth_y = WATERLINE_Y - 70 * PIXELS_PER_METRE
+    game.store_shot("burgunder", :gut)
+    args.state.depth_y = WATERLINE_Y - 20 * PIXELS_PER_METRE
+    game.store_shot("burgunder", :gut)
+
+    assert.equal! args.state.film_roll.length, 1
+    assert.equal! args.state.film_roll.last[:depth], 70
+  end
+
+  def test_every_kind_of_job_can_be_said_out_loud(args, assert)
+    game = at_sea(args)
+    old_hand(args)
+    room = Game::ASSIGNMENT_W - Game::ASSIGNMENT_PAD * 2
+    tall = Game::ASSIGNMENT_H - Game::ASSIGNMENT_PAD * 2 - 24
+
+    jobs_over(game, args, 300).uniq { |job| job.key }.each do |job|
+      assert.false! game.assignment_text(job).empty?, "a #{job.kind} job has no words"
+      assert.false! game.assignment_short(job).empty?, "a #{job.kind} job has no short form"
+      assert.false! game.assignment_detail(job).empty?, "a #{job.kind} job does not say how"
+      game.assignment_briefing(job).each do |line|
+        width = args.gtk.calcstringbox(line[:text], line[:size] || 1)[0]
+        assert.true! width <= room, "#{job.key}: \"#{line[:text]}\" is #{width.round} px in #{room}"
+      end
+      used = Game::ASSIGNMENT_HEAD_H +
+             game.assignment_briefing(job).sum { |line| line[:gap] || Game::ASSIGNMENT_LINE_H }
+      assert.true! used <= tall, "#{job.key}: the briefing runs #{used - tall} px past the bottom"
+    end
+  end
+
+  def test_every_short_form_fits_the_boat_screen(args, assert)
+    game = at_sea(args)
+    old_hand(args)
+    args.state.game_scene = "home_menu"
+    room = game.menu_width - Game::MENU_PAD * 2 - 36
+
+    jobs_over(game, args, 300).uniq { |job| job.key }.each do |job|
+      label = "Tagesauftrag:  #{game.assignment_short(job)}"
+      width = args.gtk.calcstringbox(label, 1)[0] + args.gtk.calcstringbox("[ T ]  ansehen", 1)[0]
+      assert.true! width <= room, "\"#{label}\" plus the key needs #{width.round} px of #{room}"
+    end
+  end
+
   # --- what it pays ----------------------------------------------------------
 
   def test_it_pays_something_worth_the_detour(args, assert)
