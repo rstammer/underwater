@@ -44,7 +44,8 @@ class Game
     if state.aboard
       sail(-1) if will_left?
       sail(1) if will_right?
-      anchor_boat if inputs.keyboard.key_down.e
+      # ... unless this is the very press that cast her off, from the deck.
+      anchor_boat if inputs.keyboard.key_down.e && !just_cast_off?
     elsif inputs.keyboard.key_down.e && at_the_boat?
       board_boat
     end

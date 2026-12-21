@@ -16,6 +16,7 @@ require "app/scenes/game_over.rb"
 require "app/scenes/area1.rb"
 require "app/scenes/area2.rb"
 require "app/scenes/home_menu.rb"
+require "app/scenes/deck.rb"
 require "app/scenes/pause.rb"
 
 require "app/entities/dark_shark.rb"
@@ -139,13 +140,13 @@ class Game
     update_controls # touch: read the on-screen joystick and buttons into intents
     update_shop      # L at the island shop opens Andi's, and closes it again
     update_shop_input # ... and inside it the arrows and E work the shelf
-    update_home_menu # L at the boat opens the boat screen and closes it again
+    update_home_menu # L at the boat goes aboard, and L again goes back in the water
     update_exchange  # and while it's open, the arrows and E sort pack against hold
-    update_boat_page # ... and Tab turns to the Artenbuch and back
+    update_boat_page # ... and Tab or a number turns its pages
+    update_deck      # ... and on the first of them the boat's own keys work
     update_artenbuch_paging # ... and the arrows turn its pages
     update_album_paging # ... and the photo album's
     update_escape    # ESC: out of the boat screen, or out of the dive to the title
-    quit_game if at_the_boat? && inputs.keyboard.key_down.q # Q at the boat quits
     update_sleep # S at the boat ends the day
     update_assignment_key # T at the boat reads out the day's job
     update_assignment_view

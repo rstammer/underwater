@@ -2,54 +2,74 @@
 # what you carry against what lies in the hold, what you have sold, the Artenbuch
 # the whole thing is *for*, and the log of a career. Reopens Game.
 #
-# It takes nearly the whole screen, in three pages behind a row of tabs. It used
-# to be a 900x470 box with two pages and no way to see there was a second one,
-# which was fine while it held four numbers and a list.
+# Going aboard takes the whole window: a row of tabs right across the top, the
+# page under it, the keys and the balance along the bottom. It used to be a
+# panel with a margin and a head band, and the things you *do* at the boat were
+# a card hanging over her in the water — seven lines of keys squeezed into a
+# box over the sea. They are the first page now (app/scenes/deck.rb).
 class Game
   MENU_BG = [12, 30, 48]
   MENU_PANEL = [17, 41, 63]   # the boxes inside it, a shade up from the ground
+  MENU_BAR = [9, 24, 39]      # the two bars, a shade down from it
   MENU_ACCENT = [120, 190, 220]
   MENU_INK = [232, 244, 252]
   MENU_DIM_INK = [150, 184, 208]
   MENU_WARN = [240, 200, 150]
 
-  MENU_MARGIN = 26            # air between the screen edge and the boat screen
+  MENU_MARGIN = 0             # she takes the whole window
   MENU_PAD = 26
   MENU_ROW_H = 52
   MENU_ICON_X = 26
   MENU_RULE_GAP = 8
-  MENU_VEIL = 190
-  MENU_HEAD_H = 74            # the band with the boat, the diver and the money
-  MENU_TAB_H = 46
-  MENU_FOOT_H = 44
+  MENU_VEIL = 232             # the sea is a shimmer behind it, no more
+  MENU_BAR_H = 60             # the row of tabs across the top
+  MENU_TAB_SIZE = 1
+  MENU_FOOT_H = 56            # the keys and the balance along the bottom
 
-  # The pages, in the order Tab walks them. Each carries the icon it is drawn
-  # with — a sprite the game already owns, so a tab looks like what it holds.
+  # The pages, in the order Tab walks them and the number keys count them.
   BOAT_PAGES = [
-    { id: :hold, title: "Lager", icon: "sprites/items/jewel.png" },
-    { id: :book, title: "Artenbuch", icon: "sprites/animals/scalar_32_16/blue.png" },
-    { id: :photos, title: "Fotos", icon: "sprites/animals/scalar_32_16/orange.png" },
-    { id: :jobs, title: "Aufträge", icon: "sprites/decor/flag.png" },
-    { id: :log,  title: "Logbuch", icon: "sprites/decor/boat.png" },
-    { id: :kit,  title: "Ausrüstung", icon: "sprites/items/jewel.png" },
+    { id: :deck, title: "Deck" },
+    { id: :hold, title: "Lager" },
+    { id: :book, title: "Artenbuch" },
+    { id: :photos, title: "Fotos" },
+    { id: :jobs, title: "Aufträge" },
+    { id: :log,  title: "Logbuch" },
+    { id: :kit,  title: "Ausrüstung" },
   ]
 
   def home_menu_tick
     render_underwater # the frozen world behind the veil
     render_fog        # a no-op at the boat, where this screen lives — but the rule
                       # is that anything drawing the sea draws the dark with it
-    outputs.sprites << { x: 0, y: 0, w: grid.w, h: grid.h, r: 4, g: 12, b: 22, a: MENU_VEIL, path: :solid }
+    outputs.sprites << { x: 0, y: 0, w: grid.w, h: grid.h, r: MENU_BG[0], g: MENU_BG[1], b: MENU_BG[2],
+                         a: MENU_VEIL, path: :solid }
     render_boat_screen
   end
 
-  # Tab walks the pages round. With three of them a toggle no longer says
-  # anything, which is why they are drawn as tabs now.
+  PAGE_KEYS = [:one, :two, :three, :four, :five, :six, :seven, :eight, :nine]
+
+  # Tab walks the pages round; a number goes straight to one. Seven pages is
+  # too many to walk when you know where you are going.
   def update_boat_page
     return unless state.game_scene == "home_menu"
-    return unless inputs.keyboard.key_down.tab
+
+    keys = inputs.keyboard.key_down
+    number = (1..BOAT_PAGES.length).find { |n| keys.send(PAGE_KEYS[n - 1]) }
+    return open_boat_page(number) if number
+    return unless keys.tab
 
     ids = BOAT_PAGES.map { |page| page[:id] }
     state.boat_page = ids[(ids.index(state.boat_page).to_i + 1) % ids.length]
+  end
+
+  # Counted the way the tabs are numbered, from one.
+  def open_boat_page(number)
+    page = number >= 1 ? BOAT_PAGES[number - 1] : nil
+    state.boat_page = page[:id] if page
+  end
+
+  def deck_page?
+    state.boat_page == :deck
   end
 
   def book_page?
@@ -90,10 +110,10 @@ class Game
     menu_right - menu_left
   end
 
-  # Where the page's own content begins and ends, once the head, the tabs and the
-  # footer have taken theirs. Everything a page draws hangs off these two.
+  # Where the page's own content begins and ends, once the tabs and the footer
+  # have taken theirs. Everything a page draws hangs off these two.
   def body_top
-    menu_top - MENU_HEAD_H - MENU_TAB_H - 18
+    menu_top - MENU_BAR_H - 14
   end
 
   def body_bottom
@@ -101,123 +121,162 @@ class Game
   end
 
   def render_boat_screen
-    outputs.sprites << { x: menu_left, y: menu_bottom, w: menu_width, h: menu_top - menu_bottom,
-                         r: MENU_BG[0], g: MENU_BG[1], b: MENU_BG[2], path: :solid }
-    render_menu_head
     render_menu_tabs
+    render_boat_page
+    render_menu_foot
+  end
+
+  # The page alone, without the bars round it — so a test can ask whether a
+  # page keeps to the body without having to tell its labels from the footer's.
+  def render_boat_page
     case state.boat_page
+    when :hold then render_hold_page
     when :book then render_artenbuch_page
     when :photos then render_album_page
     when :jobs then render_jobs_page
     when :log then render_logbook_page
     when :kit then render_kit_page
-    else render_hold_page
+    else render_deck_page
     end
-    render_menu_foot
-  end
-
-  # The band across the top: whose boat, and what he is worth. The balance is the
-  # number this screen exists to move, so it gets the size and the gold.
-  def render_menu_head
-    top = menu_top
-    outputs.sprites << { x: menu_left, y: top - MENU_HEAD_H, w: menu_width, h: MENU_HEAD_H,
-                         r: MENU_PANEL[0], g: MENU_PANEL[1], b: MENU_PANEL[2], path: :solid }
-    outputs.sprites << { x: menu_left, y: top - 4, w: menu_width, h: 4,
-                         r: MENU_ACCENT[0], g: MENU_ACCENT[1], b: MENU_ACCENT[2], path: :solid }
-
-    sprite = BOAT_SPRITE
-    outputs.sprites << { x: menu_left + MENU_PAD, y: top - MENU_HEAD_H / 2,
-                         w: sprite[:w] * 2, h: sprite[:h] * 2, path: sprite[:path],
-                         anchor_x: 0, anchor_y: 0.5 }
-    outputs.labels << { x: menu_left + MENU_PAD + 100, y: top - 24, text: "Dein Boot",
-                        size_enum: 4, vertical_alignment_enum: 2,
-                        r: MENU_INK[0], g: MENU_INK[1], b: MENU_INK[2] }
-    outputs.labels << { x: menu_left + MENU_PAD + 100, y: top - 54, text: diver_name,
-                        size_enum: 1, vertical_alignment_enum: 2,
-                        r: MENU_DIM_INK[0], g: MENU_DIM_INK[1], b: MENU_DIM_INK[2] }
-
-    outputs.labels << { x: menu_right - MENU_PAD, y: top - 22, text: "#{state.credits} Cr",
-                        size_enum: 8, alignment_enum: 2, vertical_alignment_enum: 2,
-                        r: CREDIT_INK[0], g: CREDIT_INK[1], b: CREDIT_INK[2] }
-    render_sale_note(top) ||
-      outputs.labels << { x: menu_right - MENU_PAD, y: top - 58, text: "Guthaben",
-                          size_enum: 0, alignment_enum: 2, vertical_alignment_enum: 2,
-                          r: MENU_DIM_INK[0], g: MENU_DIM_INK[1], b: MENU_DIM_INK[2] }
   end
 
   SALE_NOTE_TICKS = 210 # three and a half seconds of being news
 
-  # What the last sale was, in the place where the money it made is — a balance
-  # that moves without saying why is a balance you have to go and check. It takes
-  # the "Guthaben" caption's place rather than finding room of its own, because
-  # while it is up it *is* the caption.
-  def render_sale_note(top)
+  # What the last sale was, beside the hold it came out of — a balance that
+  # moves without saying why is a balance you have to go and check. Hangs from
+  # its top right corner.
+  def render_sale_note(right, top)
     note = state.sale_note
     return nil unless note && Kernel.tick_count - note[:at] < SALE_NOTE_TICKS
 
-    outputs.labels << { x: menu_right - MENU_PAD, y: top - 58, text: note[:text],
+    outputs.labels << { x: right, y: top, text: note[:text],
                         size_enum: 1, alignment_enum: 2, vertical_alignment_enum: 2,
                         r: CREDIT_INK[0], g: CREDIT_INK[1], b: CREDIT_INK[2] }
     true
   end
 
-  # Each tab as wide as its own title needs. They were one width for all, which
-  # was the width of the longest word, and with a sixth page that row no longer
-  # fitted the panel beside the Tab hint.
-  MENU_TAB_GAP = 10
-
+  # One width for all of them, and together the whole width of the window: a
+  # bar, not a row of labels. Each carries the number that opens it.
   def menu_tabs
-    x = menu_left + MENU_PAD
-    BOAT_PAGES.map do |page|
-      w = 50 + $gtk.calcstringbox(page[:title], 2)[0].ceil + 18
-      tab = { page: page, x: x, w: w }
-      x += w + MENU_TAB_GAP
-      tab
+    each = menu_width / BOAT_PAGES.length.to_f
+    tabs = []
+    BOAT_PAGES.each_with_index do |page, i|
+      tabs << { page: page, number: i + 1,
+                x: menu_left + (i * each).round + 2, w: each.round - 4 }
     end
+    tabs
+  end
+
+  def tab_text(tab)
+    "#{tab[:number]}  #{tab[:page][:title]}"
   end
 
   def render_menu_tabs
-    y = menu_top - MENU_HEAD_H - MENU_TAB_H
+    y = menu_top - MENU_BAR_H
+    outputs.sprites << { x: menu_left, y: y, w: menu_width, h: MENU_BAR_H,
+                         r: MENU_BAR[0], g: MENU_BAR[1], b: MENU_BAR[2], path: :solid }
     menu_tabs.each do |tab|
-      page = tab[:page]
-      x = tab[:x]
-      here = state.boat_page == page[:id]
+      here = state.boat_page == tab[:page][:id]
+      panel = here ? [30, 62, 92] : MENU_PANEL
 
-      outputs.sprites << { x: x, y: y, w: tab[:w], h: MENU_TAB_H,
-                           r: MENU_PANEL[0], g: MENU_PANEL[1], b: MENU_PANEL[2],
-                           a: here ? 255 : 130, path: :solid }
-      outputs.sprites << { x: x, y: y, w: tab[:w], h: 3,
-                           r: MENU_ACCENT[0], g: MENU_ACCENT[1], b: MENU_ACCENT[2],
-                           a: here ? 255 : 0, path: :solid }
-      outputs.sprites << { x: x + 26, y: y + MENU_TAB_H / 2, w: 26, h: 26,
-                           path: page[:icon], source_x: 0, source_y: 0,
-                           source_w: 32, source_h: 16, anchor_x: 0.5, anchor_y: 0.5,
-                           a: here ? 255 : 110 }
+      outputs.sprites << { x: tab[:x], y: y + 3, w: tab[:w], h: MENU_BAR_H - 7,
+                           r: panel[0], g: panel[1], b: panel[2], path: :solid }
       ink = here ? MENU_INK : MENU_DIM_INK
-      outputs.labels << { x: x + 50, y: y + MENU_TAB_H / 2 + 1, text: page[:title],
-                          size_enum: 2, vertical_alignment_enum: 1,
+      outputs.labels << { x: tab[:x] + tab[:w] / 2, y: y + MENU_BAR_H / 2, text: tab_text(tab),
+                          size_enum: MENU_TAB_SIZE, alignment_enum: 1, vertical_alignment_enum: 1,
                           r: ink[0], g: ink[1], b: ink[2] }
     end
-    outputs.labels << { x: menu_right - MENU_PAD, y: y + MENU_TAB_H / 2 + 1,
-                        text: "[ Tab ] blättert", size_enum: 0, alignment_enum: 2,
-                        vertical_alignment_enum: 1,
-                        r: MENU_DIM_INK[0], g: MENU_DIM_INK[1], b: MENU_DIM_INK[2] }
+    # The rule under the bar, and the lit stretch of it under the page you are on.
+    outputs.sprites << { x: menu_left, y: y, w: menu_width, h: 3,
+                         r: MENU_ACCENT[0], g: MENU_ACCENT[1], b: MENU_ACCENT[2], a: 70, path: :solid }
+    here = menu_tabs.find { |tab| state.boat_page == tab[:page][:id] }
+    return unless here
+
+    outputs.sprites << { x: here[:x], y: y, w: here[:w], h: 4,
+                         r: MENU_ACCENT[0], g: MENU_ACCENT[1], b: MENU_ACCENT[2], path: :solid }
   end
 
+  # --- keys, drawn as keys --------------------------------------------------
+
+  KEYCAP_H = 30
+  KEYCAP_MIN = 34
+  KEYCAP_INK = [236, 226, 150]
+  CHIP_GAP = 36
+
+  def keycap_w(key)
+    w = $gtk.calcstringbox(key, 0)[0].ceil + 16
+    w < KEYCAP_MIN ? KEYCAP_MIN : w
+  end
+
+  # A key the way it looks on the board: a cap with a lit top edge and its
+  # letter on it. `y` is its middle. "[ E ]" was a key spelled out in brackets.
+  def render_keycap(x, y, key, alpha = 255)
+    w = keycap_w(key)
+    outputs.sprites << { x: x, y: y - KEYCAP_H / 2, w: w, h: KEYCAP_H,
+                         r: 36, g: 70, b: 102, a: alpha, path: :solid }
+    outputs.sprites << { x: x, y: y - KEYCAP_H / 2, w: w, h: 3,
+                         r: 20, g: 44, b: 68, a: alpha, path: :solid }
+    outputs.sprites << { x: x, y: y + KEYCAP_H / 2 - 2, w: w, h: 2,
+                         r: 76, g: 118, b: 154, a: alpha, path: :solid }
+    outputs.labels << { x: x + w / 2, y: y + 1, text: key, size_enum: 0,
+                        alignment_enum: 1, vertical_alignment_enum: 1,
+                        r: KEYCAP_INK[0], g: KEYCAP_INK[1], b: KEYCAP_INK[2], a: alpha }
+    w
+  end
+
+  # What the keys do on the page that is up, then the two that work on all of
+  # them.
+  def menu_foot_chips
+    chips = []
+    if hold_page?
+      chips << ["Pfeile", "wählen"] << ["E", "verschieben"] << ["V", "verkaufen"]
+    elsif (book_page? && artenbuch_pages > 1) || (photos_page? && album_pages > 1)
+      chips << ["← →", "blättern"]
+    end
+    chips << ["Tab", "nächste Seite"] << ["L", "von Bord gehen"]
+  end
+
+  # Where each of them goes: laid out from the left, as rectangles, so a test
+  # can see one running into the next or into the balance.
+  def menu_foot_layout
+    x = menu_left + MENU_PAD
+    menu_foot_chips.map do |key, text|
+      cap = keycap_w(key)
+      w = cap + 10 + $gtk.calcstringbox(text, 0)[0].ceil
+      chip = { key: key, text: text, x: x, w: w, cap_w: cap }
+      x += w + CHIP_GAP
+      chip
+    end
+  end
+
+  BALANCE_SIZE = 4
+
+  def balance_text
+    "#{state.credits} Cr"
+  end
+
+  def balance_rect
+    w, h = $gtk.calcstringbox(balance_text, BALANCE_SIZE)
+    { x: menu_right - MENU_PAD - w, y: menu_bottom + (MENU_FOOT_H - h) / 2, w: w, h: h }
+  end
+
+  # The bar along the bottom: the keys on the left, and on the right what he is
+  # worth — on every page, because it is the number this screen exists to move.
   def render_menu_foot
-    hint =
-      if book_page?
-        artenbuch_pages > 1 ? "← → blättern   ·   L / ESC zurück ins Wasser" : "L / ESC zurück ins Wasser"
-      elsif photos_page?
-        album_pages > 1 ? "← → blättern   ·   L / ESC zurück ins Wasser" : "L / ESC zurück ins Wasser"
-      elsif log_page? || kit_page?
-        "L / ESC zurück ins Wasser"
-      else
-        "Pfeiltasten wählen   ·   [ E ] verschieben   ·   [ V ] verkaufen   ·   L / ESC zurück ins Wasser"
-      end
-    outputs.labels << { x: (menu_left + menu_right) / 2, y: menu_bottom + MENU_FOOT_H - 14,
-                        text: hint, size_enum: 1, alignment_enum: 1, vertical_alignment_enum: 2,
-                        r: MENU_DIM_INK[0], g: MENU_DIM_INK[1], b: MENU_DIM_INK[2] }
+    outputs.sprites << { x: menu_left, y: menu_bottom, w: menu_width, h: MENU_FOOT_H,
+                         r: MENU_BAR[0], g: MENU_BAR[1], b: MENU_BAR[2], path: :solid }
+    outputs.sprites << { x: menu_left, y: menu_bottom + MENU_FOOT_H - 3, w: menu_width, h: 3,
+                         r: MENU_ACCENT[0], g: MENU_ACCENT[1], b: MENU_ACCENT[2], a: 70, path: :solid }
+    middle = menu_bottom + MENU_FOOT_H / 2 - 1
+    menu_foot_layout.each do |chip|
+      render_keycap(chip[:x], middle, chip[:key])
+      outputs.labels << { x: chip[:x] + chip[:cap_w] + 10, y: middle + 1, text: chip[:text],
+                          size_enum: 0, vertical_alignment_enum: 1,
+                          r: MENU_DIM_INK[0], g: MENU_DIM_INK[1], b: MENU_DIM_INK[2] }
+    end
+    outputs.labels << { x: menu_right - MENU_PAD, y: middle + 1, text: balance_text,
+                        size_enum: BALANCE_SIZE, alignment_enum: 2, vertical_alignment_enum: 1,
+                        r: CREDIT_INK[0], g: CREDIT_INK[1], b: CREDIT_INK[2] }
   end
 
   # A framed box for a page to put a column in. Boxes rather than bare columns
@@ -244,6 +303,7 @@ class Game
                inventory_full? ? MENU_WARN : nil)
     render_box(menu_left + MENU_PAD + half + 20, body_bottom + 10, half, h,
                "Lager  #{state.stash.length}")
+    render_sale_note(menu_left + MENU_PAD + half + 20 + half - 18, top - 16)
 
     rows_y = top - 76
     render_pack_column(menu_left + MENU_PAD + 18, rows_y, half - 36)
@@ -314,8 +374,8 @@ class Game
     ["Noch nicht im Kasten.", MENU_DIM_INK]
   end
 
-  JOBS_ROW_H = 44
-  JOBS_ROWS = 7
+  JOBS_ROW_H = 42
+  JOBS_ROWS = 8
 
   # Today's job at the top, then the ones already done, newest first.
   #
@@ -448,9 +508,9 @@ class Game
   end
   # Two columns of this many. Set by what actually fits between the headings and
   # the footer — the roster outgrew the screen and the last rows were printing
-  # down through the hint line and over each other. Two more fit since the screen
-  # grew to nearly the whole window.
-  BOOK_ROWS = 7
+  # down through the hint line and over each other. Nine fit since the screen
+  # took the whole window.
+  BOOK_ROWS = 9
   BOOK_PER_PAGE = BOOK_ROWS * 2
 
   # One row per species in the sea, in the order they live from the shallows

@@ -156,9 +156,9 @@ class HomeMenuTests
 
   # --- the frame holds ------------------------------------------------------
   #
-  # Three pages now, on nearly the whole screen. Each is measured against the
-  # frame rather than looked at: the Artenbuch already once ran its last rows
-  # down through the footer and printed over it.
+  # Seven pages now, on the whole screen. Each is measured against the body
+  # rather than looked at: the Artenbuch already once ran its last rows down
+  # through the footer and printed over it.
 
   def at_the_boat_with_things(args)
     game = build_game(args)
@@ -180,20 +180,22 @@ class HomeMenuTests
       args.state.boat_page = page[:id]
       args.outputs.labels.clear
       args.outputs.sprites.clear
-      game.home_menu_tick
+      game.render_boat_page # the page alone, without the two bars round it
 
       labels = args.outputs.labels.flatten
-      low = labels.select { |l| l[:y] < game.body_bottom - 2 }
-      assert.true! low.length <= 1,
-                   "#{page[:title]}: nothing but the footer below the frame " \
-                   "(#{low.map { |l| l[:text] }.inspect})"
-      high = labels.select { |l| l[:y] > game.menu_top }
-      assert.equal! high.length, 0, "#{page[:title]}: and nothing above it"
+      low = labels.select { |l| l[:y] < game.body_bottom }
+      assert.equal! low.length, 0,
+                    "#{page[:title]}: nothing down in the footer " \
+                    "(#{low.map { |l| l[:text] }.inspect})"
+      high = labels.select { |l| l[:y] > game.body_top }
+      assert.equal! high.length, 0,
+                    "#{page[:title]}: and nothing up in the tabs " \
+                    "(#{high.map { |l| l[:text] }.inspect})"
     end
   end
 
-  # Tab has to reach all three, and come back round.
-  def test_tab_walks_all_three_pages(args, assert)
+  # Tab has to reach all of them, and come back round.
+  def test_tab_walks_all_the_pages(args, assert)
     game = at_the_boat_with_things(args)
     seen = []
 
@@ -226,7 +228,7 @@ class HomeMenuTests
     assert.true! text.include?("3200 Cr"), "and what it has all been worth"
   end
 
-  # The balance moved into the head band, so it is on every page now.
+  # The balance sits in the bar along the bottom, so it is on every page.
   def test_the_balance_is_on_every_page(args, assert)
     game = at_the_boat_with_things(args)
 

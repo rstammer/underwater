@@ -135,6 +135,7 @@ class MoneyTests
     game = at_the_boat(args)
     args.state.stash = ["jewel"]
     game.toggle_home_menu(true)
+    args.state.boat_page = :hold
     args.state.exchange_side = Game::HOLD_SIDE
     args.state.exchange_index = 0
     args.inputs.keyboard.key_down.v = true
@@ -207,12 +208,13 @@ class MoneyTests
     assert.equal! args.state.credits, 0, "a new diver has not been paid yet"
   end
 
-  # Selling changes the number in the head band, and a number that changes
-  # without saying why is a number you have to go and check.
+  # Selling changes the balance, and a number that changes without saying why
+  # is a number you have to go and check.
   def test_selling_says_what_it_sold_and_for_how_much(args, assert)
     game = at_the_boat(args)
     args.state.stash = ["bottle"]
     game.toggle_home_menu(true)
+    args.state.boat_page = :hold
     args.state.exchange_side = Game::HOLD_SIDE
     args.state.exchange_index = 0
 
@@ -238,6 +240,23 @@ class MoneyTests
     text = args.outputs.labels.flatten.map { |l| l[:text] }.join("  ")
 
     assert.false! text.include?("verkauft"), "an old sale has stopped being news"
+  end
+
+  # The note belongs to the hold. It used to sit in a band over every page.
+  def test_the_sale_note_is_the_holds(args, assert)
+    game = at_the_boat(args)
+    args.state.stash = ["bottle", "bottle"]
+    game.toggle_home_menu(true)
+    args.state.boat_page = :hold
+    args.state.exchange_side = Game::HOLD_SIDE
+    args.state.exchange_index = 0
+    game.sell_selected
+
+    args.state.boat_page = :log
+    game.home_menu_tick
+    text = args.outputs.labels.flatten.map { |l| l[:text] }.join("  ")
+
+    assert.false! text.include?("Flaschenpost für"), "the logbook has nothing to say about it"
   end
 
   # A fresh visit is not the place to be told about last visit's sale.

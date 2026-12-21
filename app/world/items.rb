@@ -141,7 +141,7 @@ class Game
   def reset_exchange
     state.exchange_side = PACK_SIDE
     state.exchange_index = 0
-    state.boat_page = :hold # every visit opens on what you just brought up
+    state.boat_page = :deck # every visit starts on deck, where the doing is
     state.artenbuch_page = 0 # ... and the book at its first page
     state.sale_note = nil    # ... and nobody wants last visit's news
   end
@@ -216,7 +216,7 @@ class Game
   # off then (game_paused?), so E means "move this" here and nothing else.
   def update_exchange
     return unless state.game_scene == "home_menu"
-    return if book_page? # the Artenbuch has no cursor to move
+    return unless hold_page? # the cursor lives here; E means other things elsewhere
 
     keys = inputs.keyboard.key_down
     move_exchange(-1, 0) if keys.left

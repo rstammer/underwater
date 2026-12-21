@@ -657,8 +657,15 @@ class Game
   # Before the first dive the card carries the story instead of the actions —
   # same card, same place, so the opening is something the boat says rather than
   # a screen to click past.
+  BOAT_TAG_W = 300
+
+  # Wide for the lines at the wheel, narrow for the tag that asks you aboard.
+  def boat_hint_width
+    state.aboard ? BOAT_HINT_W : BOAT_TAG_W
+  end
+
   def render_boat_hint
-    render_boat_card(boat_action_lines, BOAT_HINT_W,
+    render_boat_card(boat_action_lines, boat_hint_width,
                      boat_x - state.camera_x,
                      WATERLINE_Y + 210 - state.camera_y)
   end
@@ -701,34 +708,20 @@ class Game
        size: 0, color: [232, 202, 150] }]
   end
 
+  # In the water she only asks you aboard. Everything she answers to is on
+  # the deck (app/scenes/deck.rb) — this used to be the list of it, a card that
+  # had grown to cover the boat it hung over.
   def boat_action_lines
     return sailing_lines if state.aboard
 
     lines = [{ text: "Dein Boot", size: 2, color: [232, 244, 252] }]
     lines << { text: "Anzug wird repariert", size: 0, color: [232, 202, 150], blink: true } if repairing_suit?
-    lines << { text: "Aktionen", size: 0, color: [132, 168, 194] }
-    if camera_used > 0
-      lines << { text: "[ F ]  Fotos abladen (#{camera_used})",
-                 size: 0, color: [232, 226, 150] }
-    end
-    lines << { text: "[ T ]  #{boat_card_assignment}", size: 0, color: boat_card_assignment_ink }
-    lines << { text: "[ E ]  Ablegen — Boot versetzen", size: 0, color: [232, 226, 150] }
-    lines << { text: "[ S ]  Schlafen — Tag #{state.day} beenden", size: 0, color: [180, 214, 180] }
-    lines << { text: "[ L ]  Logbuch & Lager", size: 0, color: [150, 198, 224] }
-    lines << { text: "[ I ]  Alles einlagern (#{state.inventory.length})", size: 0, color: [150, 198, 224] }
-    lines << { text: "[ Q ]  Spiel beenden", size: 0, color: [150, 198, 224] }
+    lines << { text: "[ L ]  an Bord gehen", size: 0, color: [232, 226, 150] }
     lines
   end
 
-  # The job, in the list of things you can do here. Its own state is worth a
-  # word: a job already delivered is not something to go and read.
-  def boat_card_assignment
-    return "Tagesauftrag — erledigt" if assignment_paid?
-    return "Tagesauftrag — im Kasten" if assignment_done?
-
-    "Tagesauftrag ansehen"
-  end
-
+  # The colour the job is named in on the deck: its own state is worth a
+  # glance, since a job already delivered is not something to go and read.
   def boat_card_assignment_ink
     return [180, 214, 180] if assignment_paid?
     return [232, 226, 150] if assignment_done?

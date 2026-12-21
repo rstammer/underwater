@@ -40,10 +40,14 @@ class Game
     state.developed_at = Kernel.tick_count
   end
 
+  # Back to where the pictures were unloaded: the water beside the boat, or
+  # the deck, if that is where the key was pressed.
   def close_darkroom
     state.developed_roll = []
     renew_album_note # now he can see it
-    resume_scene
+    back = state.darkroom_return
+    state.darkroom_return = nil
+    back == "home_menu" ? state.game_scene = "home_menu" : resume_scene
   end
 
   def darkroom_tick

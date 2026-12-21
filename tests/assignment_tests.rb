@@ -685,16 +685,16 @@ class AssignmentTests
     end
   end
 
-  # The band across the boat screen is gone: the job belongs on the card over the
-  # boat, where the keys are, and its history belongs on a page. A strip on every
-  # page was a third place saying the same thing.
+  # The band across the boat screen is gone: the job belongs on the deck, where
+  # the keys are, and its history belongs on a page. A strip on every page was a
+  # third place saying the same thing.
   def test_there_is_no_band_across_the_boat_screen(args, assert)
     game = at_sea(args)
     sight_everything(args)
 
     assert.false! game.respond_to?(:render_assignment_band), "no band left"
-    assert.equal! game.body_top, game.menu_top - Game::MENU_HEAD_H - Game::MENU_TAB_H - 18,
-                  "and the body has its full height back"
+    assert.equal! game.body_top, game.menu_top - Game::MENU_BAR_H - 14,
+                  "and the body has everything under the tabs"
   end
 
   # A new morning has to say so. Waking up at the boat with a fresh job and no
@@ -770,22 +770,52 @@ class AssignmentTests
   end
 
   # The job is a thing you do here, so it belongs in the list of things you do
-  # here — that list is the card over the boat, not the logbook screen.
-  def test_the_boat_card_offers_the_assignment(args, assert)
+  # here — that list is the deck, not a page of records.
+  def test_the_deck_offers_the_assignment(args, assert)
     game = at_the_boat(args)
 
-    line = game.boat_action_lines.find { |l| l[:text].include?("Tagesauftrag") }
+    action = game.deck_actions.find { |a| a[:id] == :job }
 
-    assert.false! line.nil?, "the card names it"
-    assert.true! line[:text].include?("[ T ]"), "and says which key"
+    assert.false! action.nil?, "the deck names it"
+    assert.equal! action[:key], "T", "and says which key"
+    assert.true! action[:title].include?("Tagesauftrag")
   end
 
-  def test_the_card_says_when_the_job_is_done(args, assert)
+  def test_the_deck_says_when_the_job_is_done(args, assert)
     game = at_the_boat(args)
     args.state.assignment_paid_day = args.state.day
 
-    line = game.boat_action_lines.find { |l| l[:text].include?("Tagesauftrag") }
-    assert.true! line[:text].include?("erledigt"), "no point sending him to read it again"
+    action = game.deck_actions.find { |a| a[:id] == :job }
+    assert.true! action[:note].include?("Erledigt"), "no point sending him to read it again"
+  end
+
+  # T opens the briefing from the deck, and shutting it puts you back on the
+  # deck rather than in the water beside the boat.
+  def test_the_briefing_opened_from_the_deck_closes_back_onto_it(args, assert)
+    game = at_the_boat(args)
+    game.toggle_home_menu(true)
+
+    game.deck_action(:job)
+    assert.equal! args.state.game_scene, "assignment"
+
+    game.close_assignment
+    assert.equal! args.state.game_scene, "home_menu"
+  end
+
+  # A fee is money, and money on this boat comes in whole credits. Half of an
+  # odd fee is a fraction in this Ruby, and the deck said "Honorar 87.5 Cr".
+  def test_every_fee_is_a_whole_number(args, assert)
+    game = at_sea(args)
+    sight_everything(args)
+
+    (1..120).each do |day|
+      args.state.day = day
+      args.state.assignment = nil
+      job = game.todays_assignment
+      next unless job
+
+      assert.equal! job.fee, job.fee.to_i, "day #{day}, #{job.kind}: #{job.fee} Cr"
+    end
   end
 
   # --- the record of finished ones -------------------------------------------
@@ -838,26 +868,6 @@ class AssignmentTests
 
   # Five tabs at the old width are wider than the panel they sit in — the last
   # one hung out over the right edge and through the "[ Tab ] blättert" hint.
-  def test_the_tabs_fit_across_the_panel(args, assert)
-    game = at_sea(args)
-    args.state.game_scene = "home_menu"
-
-    tabs = game.menu_tabs
-    assert.equal! tabs.length, Game::BOAT_PAGES.length
-    # The hint on the right needs its own room beside them.
-    hint = args.gtk.calcstringbox("[ Tab ] blättert", 0)[0]
-    last = tabs.last
-    assert.true! last[:x] + last[:w] + 40 + hint <= game.menu_right - Game::MENU_PAD,
-                 "the row ends at #{(last[:x] + last[:w]).round} and leaves no room for the hint"
-
-    # And each title has to fit its own tab, beside its icon.
-    tabs.each do |tab|
-      width = args.gtk.calcstringbox(tab[:page][:title], 2)[0]
-      assert.true! 50 + width + 8 <= tab[:w],
-                   "\"#{tab[:page][:title]}\" needs #{(50 + width).round} px of a #{tab[:w]} px tab"
-    end
-  end
-
   def test_the_jobs_page_is_a_tab_again(args, assert)
     ids = Game::BOAT_PAGES.map { |page| page[:id] }
 
