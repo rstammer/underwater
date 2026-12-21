@@ -404,6 +404,63 @@ class Game
     pieces
   end
 
+  # --- one ground into another ---------------------------------------------------------
+
+  BLEND_W = 192     # px a ramp takes to go from all of the one ground to none of it
+  BLEND_TEX_H = 360 # rows of the picture; it closes on itself top to bottom
+
+  # The part of a strip of ground that lies in a ramp, as pieces of the ramp's
+  # picture in the colour of the ground that is arriving. from is the world x
+  # where that other ground stands and the ramp is solid; towards is which way
+  # it thins out, +1 east or -1 west. The strip is given in world coordinates
+  # and cut down to the ramp and to the screen. Cut at its place in the world,
+  # like a face, so neighbouring strips carry the same ramp on.
+  def blend(from, towards, world_x, world_bottom, w, h, color)
+    zone = towards > 0 ? from : from - BLEND_W
+    left = world_x > zone ? world_x : zone
+    right = world_x + w < zone + BLEND_W ? world_x + w : zone + BLEND_W
+    return [] if right - left < 2
+
+    low = [world_bottom, (state.camera_y.floor.idiv(2) - 1) * 2].max
+    high = [world_bottom + h, state.camera_y + SCREEN_HEIGHT + 2].min
+    rows = ((high - low) / 2.0).ceil
+    return [] if rows < 1
+
+    cols = ((right - left) / 2.0).ceil
+    col = (towards > 0 ? left - from : from - right).idiv(2)
+    pieces = []
+    row = 0
+    while row < rows
+      from_y = (low.idiv(2) + row) % BLEND_TEX_H
+      tall = [rows - row, BLEND_TEX_H - from_y].min
+      pieces << { x: left - state.camera_x, y: low + row * 2 - state.camera_y,
+                  w: right - left, h: tall * 2, path: "#{SCENERY}blend.png",
+                  r: color[0], g: color[1], b: color[2], flip_horizontally: towards < 0,
+                  source_x: col, source_y: from_y, source_w: cols, source_h: tall }
+      row += tall
+    end
+    pieces
+  end
+
+  # A colour part of the way to another: 0 is the first, 1 the second.
+  def toward(color, other, share)
+    color.each_with_index.map { |c, i| (c + (other[i] - c) * share).round }
+  end
+
+  # How far a stretch of ground is into the ramp that ends at edge: 0 before it
+  # begins, 1 where the next ground stands.
+  def ramp_share(world_x, w, edge)
+    share = (world_x + w / 2.0 - (edge - BLEND_W)) / BLEND_W
+    share.clamp(0.0, 1.0)
+  end
+
+  # The sea east of this stretch, if it is a different one — the one whose
+  # ground this stretch has to run into.
+  def east_sea(world)
+    east = world_at(world.index + 1).biome
+    east.name == world.biome.name ? nil : east
+  end
+
   # --- the sea from above ----------------------------------------------------------------
 
   SWELL_TILE = 1280

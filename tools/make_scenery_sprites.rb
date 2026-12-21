@@ -648,6 +648,43 @@ def swell
   save("swell", px, SWELL_W, SWELL_H)
 end
 
+# --- one ground into another --------------------------------------------------------------
+#
+# Where two kinds of ground meet — one sea's floor and the next, a beach and
+# the rock behind it — the one is laid over the other through this: solid at
+# its left edge, breaking up into tongues and then into dither, gone at the
+# right. White; the game gives it the colour of the ground that is arriving.
+# Closes on itself top to bottom, so a tall strip can be cut from it twice.
+BLEND_TW = 96
+BLEND_TH = 360
+
+def blend
+  px = canvas(BLEND_TW, BLEND_TH)
+  cells_y = 10
+  wobble = lambda do |x, y|
+    gx = x * 3.0 / BLEND_TW
+    gy = (y % BLEND_TH) * cells_y / BLEND_TH.to_f
+    ix = gx.floor
+    iy = gy.floor
+    fx = gx - ix
+    fy = gy - iy
+    fx = fx * fx * (3 - 2 * fx)
+    fy = fy * fy * (3 - 2 * fy)
+    at = ->(dx, dy) { roll(171, ix + dx, (iy + dy) % cells_y) }
+    top = at.call(0, 0) + (at.call(1, 0) - at.call(0, 0)) * fx
+    bottom = at.call(0, 1) + (at.call(1, 1) - at.call(0, 1)) * fx
+    top + (bottom - top) * fy
+  end
+  BLEND_TH.times do |y|
+    BLEND_TW.times do |x|
+      reach = (1.0 - x / BLEND_TW.to_f) * (1.0 + wobble.call(x, y) * 1.2)
+      level = reach.clamp(0.0, 1.0)**1.4
+      px[y * BLEND_TW + x] = [255, 255, 255, 255] if x < 2 || dither?(level, x, y)
+    end
+  end
+  save("blend", px, BLEND_TW, BLEND_TH)
+end
+
 # --- the edge of the dark ------------------------------------------------------------------
 #
 # The dark used to stop at a staircase. This is laid over the stairs: clear in
@@ -698,5 +735,6 @@ rock
 face
 turf
 swell
+blend
 fog
 surface

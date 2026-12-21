@@ -31,6 +31,7 @@ class ShotProbeTests
     ["kelp_floor", "Kelpwald", 999, 0.3],
     ["reef_floor", "Riff", 999, 0.3],
     ["deep_floor", "Tiefsee", 999, 0.3],
+    ["border", :border, 999, 0.3], # the east end of a sea that meets a different one
     ["aquarium", "Blauwasser", 40, 0.3], # one of everything with a body of its own
   ]
 
@@ -83,6 +84,14 @@ class ShotProbeTests
         sector = IslandWorld::SHOP_SECTOR
         island = IslandWorld.new(WorldGenerator.generate(sector), sector)
         x = IslandWorld.first_x_for(sector) + (biome == :island ? island.span / 2 : -260)
+      end
+      if biome == :border
+        # The shallowest of them, so there is light to see it by.
+        sector = (1..60).select do |i|
+          game.world_at(i).biome.name != game.world_at(i + 1).biome.name &&
+            !args.state.island_sectors.include?(i) && !args.state.island_sectors.include?(i + 1)
+        end.max_by { |i| WorldGenerator.floor_y_at((i + 1) * SCREEN_WIDTH) }
+        x = (sector + 1) * SCREEN_WIDTH - 110
       end
       args.state.diver_global_x = x
       floor = WorldGenerator.floor_y_at(x)

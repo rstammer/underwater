@@ -319,6 +319,11 @@ class Game
     cap = world.biome.floor_colors[0]
     tiles = []
     bodies = []
+    # Where the next sea begins, and what its floor is made of: the last
+    # stretch of this one runs into it instead of stopping on a line.
+    east = east_sea(world)
+    edge = (dx + state.camera_x).round + world.columns * World::COLUMN_WIDTH
+    east_body = east && east.floor_colors[1].map { |c| c - 14 }
     each_run(world.floor) do |top, first_col, width|
       y = top - state.camera_y
       next if y < 0 || y - FLOOR_FILL_DEPTH > SCREEN_HEIGHT # this terrace is off screen
@@ -329,16 +334,32 @@ class Game
       bodies << [(x + state.camera_x).round, top - FLOOR_FILL_DEPTH, w, top - SAND_CAP / 2, FLOOR_FACE]
       next if behind_the_fog?(window, x, w)
 
-      shade = (top.idiv(WorldGenerator::FLOOR_STEP) % 5 - 2) * 4 # strata, not stripes
+      shade = strata_shade(top)
       dim = light_at(top)
       tiles << sand({ x: x, y: y - FLOOR_FILL_DEPTH, w: w, h: FLOOR_FILL_DEPTH }, body, shade, dim)
+      lip = cap
+      if east
+        wx = (x + state.camera_x).round
+        tiles.concat(blend(edge, -1, wx, top - FLOOR_FILL_DEPTH, w, FLOOR_FILL_DEPTH, lit(east_body, shade, dim)))
+        lip = toward(cap, east.floor_colors[0], ramp_share(wx, w, edge))
+      end
       # The sunlit top of it: a bright lip, ripples and pebbles, thinning out
       # into the plain colour below.
-      tiles.concat(grain("sand", x, y - SAND_CAP, w, SAND_CAP, lit(cap, shade, dim)))
+      tiles.concat(grain("sand", x, y - SAND_CAP, w, SAND_CAP, lit(lip, shade, dim)))
     end
     # The faces go on last, over the lips: one for each stretch of terraces of
     # about a height, starting below the lowest lip among them.
     tiles.concat(rock_faces(bodies, window))
+  end
+
+  STRATA_SHADE = 2 # how far one terrace's tone is from the next
+
+  # Ground at a different height is a slightly different tone, so terraces can
+  # be told apart. Slightly: every terrace is a column on the screen, and at
+  # twice this the floor read as a row of blocks standing side by side — the
+  # strata are drawn by the face now, and only need this as a hint.
+  def strata_shade(height)
+    (height.idiv(WorldGenerator::FLOOR_STEP) % 5 - 2) * STRATA_SHADE
   end
 
   # A solid rect in a floor colour, tinted by its strata shade and dimmed by how
@@ -390,7 +411,58 @@ class Game
                                width * World::COLUMN_WIDTH + 1)
       slabs.each { |rock| roof_slab(hidden ? nil : tiles, bodies, world, rock, first_col, width, dx) }
     end
+    tiles.concat(material_blends(bodies, window))
     tiles.concat(rock_faces(bodies, window))
+  end
+
+  TURF_ROOTS = 20 # px below a crown that belong to its grass and stay clear of sand
+
+  # Sand lying against the rock beside it. A beach ended on a ruled line where
+  # its slab met the next one; now it drifts on over the rock for a way, as
+  # high as the beach itself is piled. One ramp from each end of a beach, and
+  # the rock slabs it crosses share a sprite wherever the drift is the same
+  # height on them — on a slope that is all of them.
+  # bodies: as rock_faces takes them, with [5] the material, [6] shade, [7] dim.
+  def material_blends(bodies, window = nil)
+    sands = bodies.select { |body| body[5] == :sand }
+    return [] if sands.empty?
+
+    rocks = bodies.select { |body| body[5] == :rock }
+    strips = []
+    sands.each do |beach|
+      west = beach[0]
+      east = beach[0] + beach[2] - 1
+      [[east, 1], [west, -1]].each do |from, towards|
+        # The beach goes on past this end: nothing to drift onto.
+        next if sands.any? do |other|
+          !other.equal?(beach) && ((towards > 0 ? other[0] : other[0] + other[2] - 1) - from).abs <= 2
+        end
+
+        zone = towards > 0 ? from : from - BLEND_W
+        color = lit(BEACH_SAND, beach[6], beach[7])
+        rocks.each do |rock|
+          next if rock[0] + rock[2] <= zone || rock[0] >= zone + BLEND_W
+
+          bottom = [beach[1], rock[1]].max
+          top = [beach[3], rock[3] - TURF_ROOTS].min
+          next if top - bottom < 8
+
+          last = strips.last
+          if last && last[:from] == from && last[:bottom] == bottom && last[:top] == top &&
+             (last[:x] + last[:w] - rock[0]).abs <= 1
+            last[:w] = rock[0] + rock[2] - last[:x]
+          else
+            strips << { from: from, towards: towards, x: rock[0], w: rock[2],
+                        bottom: bottom, top: top, color: color }
+          end
+        end
+      end
+    end
+    strips.flat_map do |s|
+      next [] if behind_the_fog?(window, s[:x] - state.camera_x, s[:w])
+
+      blend(s[:from], s[:towards], s[:x], s[:bottom], s[:w], s[:top] - s[:bottom], s[:color])
+    end
   end
 
   FACE_STEP = 20 # px: slabs whose tops and bottoms differ by no more than this share a face
@@ -457,13 +529,27 @@ class Game
            end
     x = first_col * World::COLUMN_WIDTH + dx
     w = width * World::COLUMN_WIDTH + 1
-    shade = (rock[:ceiling].idiv(WorldGenerator::FLOOR_STEP) % 5 - 2) * 4
+    shade = strata_shade(rock[:ceiling])
     dim = roof_light(top)
 
-    bodies << [(x + state.camera_x).round, bottom, w, top, rock[:sand] ? SAND_FACE : 255]
+    material = if rock[:sand] then :sand
+               elsif rock[:wood] then :wood
+               else :rock
+               end
+    wx = (x + state.camera_x).round
+    bodies << [wx, bottom, w, top, rock[:sand] ? SAND_FACE : 255, material, shade, dim]
     return unless tiles # behind the fog: counted, not drawn
 
     tiles << sand({ x: x, y: bottom - state.camera_y, w: w, h: top - bottom }, body, shade, dim)
+    # Rock under water is the colour of its sea, so it too has to run into the
+    # next one. An island is its own stone whatever sea it stands in.
+    rim = world.biome.floor_colors[0]
+    east = material == :rock && !island ? east_sea(world) : nil
+    if east
+      edge = (dx + state.camera_x).round + world.columns * World::COLUMN_WIDTH
+      tiles.concat(blend(edge, -1, wx, bottom, w, top - bottom, lit(east.floor_colors[2], shade, dim)))
+      rim = toward(rim, east.floor_colors[0], ramp_share(wx, w, edge))
+    end
     # The lit rim goes on the underside of the rock — but only when that
     # underside is the thing being looked at. Drawn at the slab's own ceiling
     # regardless, it survived the clip above: a skerry's ceiling is 160 px below
@@ -471,7 +557,7 @@ class Game
     # across the open sea in front of it, rock with no rock attached to it.
     if bottom == rock[:ceiling]
       tiles.concat(grain("rock", x, bottom - state.camera_y - ROCK_HANG, w, ROCK_LIP,
-                         lit(world.biome.floor_colors[0], shade, dim)))
+                         lit(rim, shade, dim)))
     end
     crown = rock[:crown] - state.camera_y
     return unless island && top == rock[:crown] # the top of it is in the picture
