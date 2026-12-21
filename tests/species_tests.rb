@@ -127,6 +127,62 @@ class SpeciesTests
   #
   # The sprite cannot say: a crab and a shark are both a handful of pixels.
 
+  # --- bodies -------------------------------------------------------------------
+
+  # A species used to be a coat of paint on one of two fish. The ones with a
+  # shape of their own are listed here so they cannot quietly go back.
+  def test_the_sea_has_more_than_two_kinds_of_body_in_it(args, assert)
+    %w[muraene kugelfisch sandrochen pfeilhecht schildkroete kalmar sprotte].each do |key|
+      species = Species[key]
+      assert.false! species.nil?, "#{key} is in the roster"
+      assert.equal! species.habitat, :water
+      assert.true! species.sheet.start_with?(Species::SWIMMERS), "#{key} has a body of its own"
+    end
+    %w[garnele pfeilschwanz].each do |key|
+      species = Species[key]
+      assert.false! species.nil?, "#{key} is in the roster"
+      assert.equal! species.habitat, :floor
+    end
+  end
+
+  def test_no_two_species_share_a_picture(args, assert)
+    sheets = Species::ALL.map { |s| s.sheet }
+
+    assert.equal! sheets.uniq.length, sheets.length,
+                  "#{sheets.select { |sheet| sheets.count(sheet) > 1 }.uniq.join(", ")} is used twice"
+  end
+
+  def test_every_sheet_is_on_disk_and_holds_its_frames(args, assert)
+    Species::ALL.each do |species|
+      assert.false! args.gtk.stat_file(species.sheet).nil?, "#{species.sheet} is missing"
+    end
+  end
+
+  # A turtle the length of a herring would be a toy. Big animals are drawn big,
+  # and nothing is drawn at a size its species does not come in.
+  def test_big_animals_are_drawn_big(args, assert)
+    assert.true! Species["schildkroete"].sizes.min >= 2
+    assert.true! Species["sandrochen"].sizes.min >= 2
+    assert.equal! Species["sprotte"].sizes.uniq.length, 1, "a shoal of sprats is all one size"
+    assert.equal! Species["burgunder"].sizes, Creature::SIZES, "the old fish come as they always did"
+  end
+
+  def test_a_spawned_fish_has_a_size_its_species_comes_in(args, assert)
+    game = build_game(args)
+    game.initialize_game(0)
+
+    (-6..10).each do |index|
+      world = open_sea(args, game, index)
+      args.state.fish = []
+      game.spawn_fauna(world)
+      args.state.fish.each do |fish|
+        next unless fish.is_a?(Creature)
+
+        assert.true! fish.species.sizes.include?(fish.size), "#{fish.species.key} at size #{fish.size}"
+      end
+    end
+  end
+
   def test_every_species_says_how_big_it_is(args, assert)
     assert.true! Species::ALL.all? { |species| species.size_cm > 0 },
                  "a field guide without sizes is not a field guide"

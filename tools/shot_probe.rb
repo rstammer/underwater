@@ -26,6 +26,7 @@ class ShotProbeTests
     ["deep", "Tiefsee", 120, 0.3],
     ["blue", "Blauwasser", 60, 0.3],
     ["jelly", "Quallenfeld", 70, 0.3],
+    ["aquarium", "Blauwasser", 40, 0.3], # one of everything with a body of its own
   ]
 
   def dump(args, name)
@@ -38,6 +39,19 @@ class ShotProbeTests
       lines << "L\t" + label.map { |key, value| "#{key}=#{value}" }.join("\t")
     end
     args.gtk.write_file("logs/shot_#{name}.txt", lines.join("\n"))
+  end
+
+  # Every animal that has a sheet of its own, hung in the water round the diver.
+  def stock_aquarium(args)
+    keys = Species::ALL.select { |s| s.sheet.start_with?(Species::SWIMMERS) }.map { |s| s.key }
+    args.state.fish = keys.each_with_index.map do |key, i|
+      species = Species[key]
+      angle = i * 6.283 / keys.length
+      Creature.new(args, 0, species: species, size: species.sizes.max, speed: 0,
+                   x: SCREEN_WIDTH / 2 + Math.cos(angle) * 190 - 30,
+                   y: args.state.depth_y + Math.sin(angle) * 150,
+                   from_x: 0, to_x: SCREEN_WIDTH, low: args.state.depth_y - 400, high: args.state.depth_y + 400)
+    end
   end
 
   def sector_of(game, biome)
@@ -74,7 +88,8 @@ class ShotProbeTests
       game.center_camera
       40.times { game.update_depth_and_camera } if biome == :island
       game.current_world
-      24.times do
+      24.times do |i|
+        stock_aquarium(args) if name == "aquarium" && i == 22
         args.outputs.sprites.clear
         args.outputs.labels.clear
         game.tick

@@ -126,6 +126,39 @@ SHAPES = {
     "......l.....l.......",
     ".....l.......l......",
   ],
+
+  # A cleaner shrimp: a bent back, a fan of a tail tucked under, and feelers
+  # longer than the rest of it.
+  "shrimp" => [
+    "....................",
+    "..............aaaaaa",
+    ".............a......",
+    "............a.......",
+    "....SSSSS..a........",
+    "..SSSsssSSSSa.......",
+    ".SSssSSSSsSSSe......",
+    ".SsSS..SSSSSSSaaaa..",
+    ".SS.....SSSSS.......",
+    ".SSS...l.l.l........",
+    "..SSS..l.l.l........",
+    "...SS.l.l.l.........",
+  ],
+
+  # A horseshoe crab: a helmet with a spike behind it. Older than the fish.
+  "horseshoe" => [
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    ".........SSSSSS.....",
+    ".......SSssssssSS...",
+    "......SSsSSSSSSeSS..",
+    "aaaaaSSSSSSSSSSSSSS.",
+    ".....SSSSSSSSSSSSSSS",
+    "......l.l.l.l.l.l...",
+    ".....l.l.l.l.l.l....",
+  ],
 }
 
 # A species is a body plan plus its colours. Same shape, different creature —
@@ -158,6 +191,14 @@ SPECIES = {
   "abgrundkrabbe" => { shape: "spider",
                        palette: { "S" => [178, 186, 202], "s" => [222, 228, 238],
                                   "c" => [166, 174, 192], "l" => [148, 158, 176] } },
+
+  "garnele" => { shape: "shrimp",
+                 palette: { "S" => [226, 122, 132], "s" => [250, 206, 200],
+                            "c" => [226, 122, 132], "l" => [196, 96, 110] } },
+
+  "pfeilschwanz" => { shape: "horseshoe",
+                      palette: { "S" => [112, 98, 70], "s" => [164, 148, 106],
+                                 "c" => [112, 98, 70], "l" => [84, 72, 52] } },
 
   # Above the waterline, on an island's beach: sun-bleached and sandy.
   "strandkrabbe" => { shape: "crab",

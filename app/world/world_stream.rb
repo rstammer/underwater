@@ -258,7 +258,7 @@ class Game
     species = Species.pick(biome, depth_in_metres(floor_y))
     return nil unless species
 
-    size = Creature::SIZES.sample
+    size = species.sizes.sample
     fish_w = species.frame_w * size
     fish_h = species.frame_h * size
     # The water it may use, worked out for *the whole animal*: it is drawn out
