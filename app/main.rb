@@ -2,6 +2,7 @@ require "app/ux/hud.rb"
 require "app/ux/controls.rb"
 
 require "app/ux/story.rb"
+require "app/ux/music.rb"
 
 require "app/scenes/title.rb"
 require "app/scenes/name.rb"
@@ -168,6 +169,7 @@ class Game
     send("#{state.game_scene}_tick")
     render_diver unless game_paused? || state.aboard
     render_panel # HUD last so it draws on top of the scene and fog
+    update_music # surface and deep loops, blended by how deep the diver is
   end
 
   def initialize_game(sprite_index)
