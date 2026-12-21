@@ -129,11 +129,19 @@ class WorldGenerator
   # answers the same, which is what makes the sand flat across it.
   def self.terrace_start(world_x)
     block = world_x.idiv(TERRACE_BLOCK)
-    pick = (Noise.jitter(block, TERRACE_SEED) * TERRACE_WIDTHS.length).to_i
-    pick = TERRACE_WIDTHS.length - 1 if pick >= TERRACE_WIDTHS.length
-    width = TERRACE_WIDTHS[pick]
+    width = terrace_width(world_x)
     offset = world_x - block * TERRACE_BLOCK
     block * TERRACE_BLOCK + offset.idiv(width) * width
+  end
+
+  # How wide the terrace at this position is — the rock over the sand is cut
+  # to the same terraces, so a ledge in a cave roof ends where one in the sea
+  # floor does and the two are drawn as one stretch.
+  def self.terrace_width(world_x)
+    block = world_x.idiv(TERRACE_BLOCK)
+    pick = (Noise.jitter(block, TERRACE_SEED) * TERRACE_WIDTHS.length).to_i
+    pick = TERRACE_WIDTHS.length - 1 if pick >= TERRACE_WIDTHS.length
+    TERRACE_WIDTHS[pick]
   end
 
   # Ridged noise: folding the value around its midpoint turns soft hills into

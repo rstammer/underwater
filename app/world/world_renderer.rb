@@ -373,7 +373,16 @@ class Game
   # How lit a slab of rock is, judged by the highest point of it you can see: an
   # island's flank standing in the sun is bright, the same rock below the surface
   # is the inside of a mountain and goes dark.
+  LIGHT_REACH = 60 # px above the middle of the view that rock under water is lit from
+
+  # Looking at it from under the water, that point is not the slab's own but
+  # the view's: a little above the middle of it. A slab is one colour from top
+  # to bottom, so two of them side by side — an island's lid, reaching up into
+  # the daylight, and the rock between its passages, which does not — were two
+  # different stones wherever they met. Down there all of it is as dark as
+  # where he is.
   def roof_light(top)
+    top = state.camera_y + SCREEN_HEIGHT / 2 + LIGHT_REACH if submerged_visible?
     above = (top - (WATERLINE_Y - ROOF_FADE)) / ROOF_FADE.to_f
     above = 1.0 if above > 1.0
     above = 0.0 if above < 0.0
@@ -523,9 +532,13 @@ class Game
 
     island = rock[:crown] > WATERLINE_Y
     grassy = rock[:crown] > WATERLINE_Y + GREEN_MIN
+    # All of an island is its own stone (rock[:isle]): its foot under the
+    # water and the rock between its passages too, which used to be the colour
+    # of whatever sea they stood in, right beside the lid that was not.
+    stone = island || rock[:isle]
     body = if rock[:sand] then BEACH_SAND
            elsif rock[:wood] then WRECK_TIMBER
-           elsif island then ISLAND_ROCK
+           elsif stone then ISLAND_ROCK
            else world.biome.floor_colors[2]
            end
     x = first_col * World::COLUMN_WIDTH + dx
@@ -545,7 +558,7 @@ class Game
     # Rock under water is the colour of its sea, so it too has to run into the
     # next one. An island is its own stone whatever sea it stands in.
     rim = world.biome.floor_colors[0]
-    east = material == :rock && !island ? east_sea(world) : nil
+    east = material == :rock && !stone ? east_sea(world) : nil
     if east
       edge = (dx + state.camera_x).round + world.columns * World::COLUMN_WIDTH
       tiles.concat(blend(edge, -1, wx, bottom, w, top - bottom, lit(east.floor_colors[2], shade, dim)))
@@ -556,7 +569,15 @@ class Game
     # regardless, it survived the clip above: a skerry's ceiling is 160 px below
     # the water, so from the surface every island trailed a four-pixel brown line
     # across the open sea in front of it, rock with no rock attached to it.
-    if bottom == rock[:ceiling]
+    if rock[:bedded]
+      # Sand lying on its rock: no lit underside, it has none. It thins out
+      # downwards into the stone instead — where the stone is in the picture,
+      # which from the surface it is not below the waterline.
+      if bottom == rock[:ceiling] && (submerged_visible? || bottom - SEAM_H >= surface_clip_y)
+        tiles.concat(grain("seam", x, bottom - state.camera_y - SEAM_H, w, SEAM_H,
+                           lit(BEACH_SAND, shade, dim)))
+      end
+    elsif bottom == rock[:ceiling]
       tiles.concat(grain("rock", x, bottom - state.camera_y - ROCK_HANG, w, ROCK_LIP,
                          lit(rim, shade, dim)))
     end
