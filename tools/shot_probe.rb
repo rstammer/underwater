@@ -26,6 +26,11 @@ class ShotProbeTests
     ["deep", "Tiefsee", 120, 0.3],
     ["blue", "Blauwasser", 60, 0.3],
     ["jelly", "Quallenfeld", 70, 0.3],
+    # 999 m: as deep as the place goes, which puts him on the sea floor
+    ["sand_floor", "Sandbank", 999, 0.3],
+    ["kelp_floor", "Kelpwald", 999, 0.3],
+    ["reef_floor", "Riff", 999, 0.3],
+    ["deep_floor", "Tiefsee", 999, 0.3],
     ["aquarium", "Blauwasser", 40, 0.3], # one of everything with a body of its own
   ]
 

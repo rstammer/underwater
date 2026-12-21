@@ -67,7 +67,21 @@ class Game
     "wheel"       => { path: "sprites/decor/wheel.png",       w: 11, h: 14 },
     "anchor"      => { path: "sprites/decor/anchor.png",      w: 9,  h: 11 },
     "chest"       => { path: "sprites/decor/chest.png",       w: 12, h: 8 },
+    # The sea floor's own growth, as tools/make_seabed_sprites.rb prints it.
+    "sea_grass"  => { path: "sprites/decor/sea_grass.png",  w: 14, h: 10 },
+    "shell"      => { path: "sprites/decor/shell.png",      w: 8,  h: 6 },
+    "pebbles"    => { path: "sprites/decor/pebbles.png",    w: 14, h: 5 },
+    "sponge"     => { path: "sprites/decor/sponge.png",     w: 14, h: 12 },
+    "anemone"    => { path: "sprites/decor/anemone.png",    w: 12, h: 9 },
+    "tube_worms" => { path: "sprites/decor/tube_worms.png", w: 10, h: 10 },
+    "bones"      => { path: "sprites/decor/bones.png",      w: 22, h: 7 },
+    "boulder"    => { path: "sprites/decor/boulder.png",    w: 18, h: 10 },
+    "kelp"       => { path: "sprites/decor/kelp.png",       w: 18, h: 84 },
   }
+
+  # How far, in degrees, a thing leans to and fro in the current. Whatever is
+  # not listed stands still.
+  DECOR_SWAY = { "seaweed" => 3, "kelp" => 1.4, "sea_grass" => 4, "anemone" => 2 }.freeze
 
   # A shark only prowls in shark biomes, and never while the diver is up
   # breathing at the surface.
@@ -489,7 +503,8 @@ class Game
     decorations = decorations.select { |d| d[:y] >= WATERLINE_Y } unless submerged_visible?
     decorations.map do |d|
       sprite = DECOR_SPRITES[d[:kind]]
-      sway = d[:kind] == "seaweed" ? Math.sin((Kernel.tick_count + d[:x]) / 45.0) * 3 : 0
+      lean = DECOR_SWAY[d[:kind]]
+      sway = lean ? Math.sin((Kernel.tick_count + d[:x]) / 45.0) * lean : 0
       drift_x, drift_y = decor_drift(d)
       tint = decor_tint(d, world)
       {

@@ -221,6 +221,33 @@ class WorldGenerator
         }
       end
     end
+    items + build_growth(floor)
+  end
+
+  GROWTH_SEED = 104_729
+  GROWTH_SCALES = { "kelp" => [2, 3], "bones" => [3, 4], "boulder" => [2, 4] }.freeze
+  GROWTH_HEIGHTS = { "kelp" => 84 }.freeze # px of picture, for what could reach the surface
+  SURFACE_CLEARANCE = 24
+
+  # The biome's own growth. Rolled on dice of its own rather than the world's:
+  # everything generated after the decorations draws from @rng, and a new kind
+  # of plant must not move every cave and every fish in every saved world.
+  def build_growth(floor)
+    rng = Rng.new(@index * 2_246_822_519 + GROWTH_SEED)
+    items = []
+    @biome.growth.each do |kind, count|
+      low, high = GROWTH_SCALES[kind] || [2, 3]
+      count.times do
+        col = rng.int(floor.length)
+        scale = rng.between(low, high)
+        # Tall things only where the water is deep enough to hold them.
+        room = WATERLINE_Y - SURFACE_CLEARANCE - floor[col]
+        scale -= 1 while scale > 1 && (GROWTH_HEIGHTS[kind] || 0) * scale > room
+        next if (GROWTH_HEIGHTS[kind] || 0) * scale > room
+
+        items << { kind: kind, x: col * World::COLUMN_WIDTH, y: floor[col], scale: scale }
+      end
+    end
     items
   end
 end
