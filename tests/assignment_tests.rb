@@ -601,22 +601,19 @@ class AssignmentTests
     game = at_sea(args)
     args.state.game_scene = "home_menu"
 
-    tabs = Game::BOAT_PAGES.length
-    used = tabs * Game::MENU_TAB_W + (tabs - 1) * 10
-    room = game.menu_width - Game::MENU_PAD * 2
-
-    assert.true! used <= room,
-                 "#{tabs} tabs need #{used} px of #{room}"
-    # ... and the hint on the right needs its own room beside them.
+    tabs = game.menu_tabs
+    assert.equal! tabs.length, Game::BOAT_PAGES.length
+    # The hint on the right needs its own room beside them.
     hint = args.gtk.calcstringbox("[ Tab ] blättert", 0)[0]
-    assert.true! used + hint + 40 <= room,
-                 "the tabs leave #{(room - used).round} px for a #{hint.round} px hint"
+    last = tabs.last
+    assert.true! last[:x] + last[:w] + 40 + hint <= game.menu_right - Game::MENU_PAD,
+                 "the row ends at #{(last[:x] + last[:w]).round} and leaves no room for the hint"
 
     # And each title has to fit its own tab, beside its icon.
-    Game::BOAT_PAGES.each do |page|
-      width = args.gtk.calcstringbox(page[:title], 2)[0]
-      assert.true! 50 + width + 8 <= Game::MENU_TAB_W,
-                   "\"#{page[:title]}\" needs #{(50 + width).round} px of a #{Game::MENU_TAB_W} px tab"
+    tabs.each do |tab|
+      width = args.gtk.calcstringbox(tab[:page][:title], 2)[0]
+      assert.true! 50 + width + 8 <= tab[:w],
+                   "\"#{tab[:page][:title]}\" needs #{(50 + width).round} px of a #{tab[:w]} px tab"
     end
   end
 

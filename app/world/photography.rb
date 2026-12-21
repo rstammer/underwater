@@ -25,6 +25,7 @@ class Game
   def reset_film
     state.film_left = film_capacity
     state.film_roll = []
+    state.film_photos = [] # the pictures themselves ride on the film, and go with it
     state.shot_at = nil
     state.shot_note = nil
   end
@@ -170,7 +171,8 @@ class Game
     return if state.film_left <= 0
     return attempt_kraken_photo if kraken_in_frame?
 
-    report = frame_report
+    rect = frame_rect
+    report = frame_report(rect)
     return unless report
 
     species = report[:species]
@@ -179,6 +181,7 @@ class Game
 
     state.film_left -= 1
     store_shot(species.key, quality, flock)
+    keep_photo(species, quality, flock, rect) # the picture itself, for the album
     note_shot(species, quality, flock)
     note_assignment_landed # ... and say so, once, if that was the day's job
     dismiss_dive_hint # he has got it; the card can go
@@ -310,6 +313,7 @@ class Game
     developed = state.film_roll.length
     state.film_roll = []
     state.film_left = film_capacity
+    file_photos # sold or not, every picture goes into the album
     save_book # the book has changed, so the book on disk changes with it
     developed
   end

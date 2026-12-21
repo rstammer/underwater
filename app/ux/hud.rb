@@ -45,8 +45,8 @@ class Game
   # the camera as a print (render_shot_card) instead of queueing at the foot of
   # the screen behind "Rucksack voll" — one event, one place to look.
   def running_messages
-    [photo_message, framing_hint, pickup_message, fresh_message, sting_message,
-     boat_block_message, assignment_message].compact
+    [photo_message, framing_hint, pickup_message, fresh_message, album_message,
+     sting_message, boat_block_message, assignment_message].compact
   end
 
   ASSIGNMENT_INK = [190, 206, 226]
@@ -141,6 +141,34 @@ class Game
     outputs.labels << { x: cx, y: y, text: line[:text], size_enum: line[:size] || 2,
                         alignment_enum: 1, vertical_alignment_enum: 1,
                         r: line[:color][0], g: line[:color][1], b: line[:color][2] }
+    return unless line[:icon] == :book
+
+    text_w = $gtk.calcstringbox(line[:text], line[:size] || 2)[0]
+    book_icon(cx - text_w / 2 - BOOK_ICON_W - 14, y - BOOK_ICON_H / 2).each do |part|
+      outputs.sprites << part
+    end
+  end
+
+  BOOK_ICON_W = 28
+  BOOK_ICON_H = 20
+  BOOK_COVER = [164, 96, 62]
+  BOOK_PAGE = [240, 232, 208]
+  BOOK_LINE = [176, 164, 138]
+
+  # A small open book, out of rectangles: a cover, two pages, the fold between
+  # them and a few lines of writing.
+  def book_icon(x, y)
+    page_w = BOOK_ICON_W / 2 - 3
+    parts = [{ x: x, y: y, w: BOOK_ICON_W, h: BOOK_ICON_H, ink: BOOK_COVER },
+             { x: x + 2, y: y + 3, w: page_w, h: BOOK_ICON_H - 5, ink: BOOK_PAGE },
+             { x: x + BOOK_ICON_W / 2 + 1, y: y + 3, w: page_w, h: BOOK_ICON_H - 5, ink: BOOK_PAGE }]
+    [x + 4, x + BOOK_ICON_W / 2 + 3].each do |line_x|
+      [7, 11, 15].each { |up| parts << { x: line_x, y: y + up, w: page_w - 4, h: 1, ink: BOOK_LINE } }
+    end
+    parts.map do |part|
+      { x: part[:x], y: part[:y], w: part[:w], h: part[:h], path: :solid,
+        r: part[:ink][0], g: part[:ink][1], b: part[:ink][2] }
+    end
   end
 
   VIEWFINDER_INK = [255, 244, 205]

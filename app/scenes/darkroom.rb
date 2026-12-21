@@ -42,6 +42,7 @@ class Game
 
   def close_darkroom
     state.developed_roll = []
+    renew_album_note # now he can see it
     resume_scene
   end
 

@@ -144,7 +144,7 @@ class Game
     offset = world_index * SCREEN_WIDTH
     list = creatures_in_view.map do |creature|
       sprite = creature.to_h
-      { species: creature.species,
+      { species: creature.species, flip: sprite[:flip_horizontally],
         rect: { x: offset + sprite[:x], y: sprite[:y], w: sprite[:w], h: sprite[:h] } }
     end
     if shark_present?

@@ -42,6 +42,7 @@ require "app/world/backdrop.rb"
 require "app/world/items.rb"
 require "app/world/photography.rb"
 require "app/world/framing.rb"
+require "app/world/photo_album.rb"
 require "app/world/islander.rb"
 require "app/world/beach.rb"
 require "app/world/camp.rb"
@@ -140,6 +141,7 @@ class Game
     update_exchange  # and while it's open, the arrows and E sort pack against hold
     update_boat_page # ... and Tab turns to the Artenbuch and back
     update_artenbuch_paging # ... and the arrows turn its pages
+    update_album_paging # ... and the photo album's
     update_escape    # ESC: out of the boat screen, or out of the dive to the title
     quit_game if at_the_boat? && inputs.keyboard.key_down.q # Q at the boat quits
     update_sleep # S at the boat ends the day
@@ -229,6 +231,7 @@ class Game
     state.album = {} # species documented for good — the one thing dying can't take
     state.sighted = {} # species laid eyes on — the Artenbuch only lists what you've seen
     state.flocks = {}  # ... and the biggest school of each you have brought home
+    state.photos = []  # ... and every photograph he has developed, to look at
     # What is on disk from last time. Loaded, not applied: the title asks first,
     # because carrying a book on is a choice and so is putting it down.
     state.book_slot = nil # no book is open until one is chosen at the title
@@ -1204,6 +1207,7 @@ class Game
     state.album = book[:album]
     state.sighted = book[:sighted]
     state.flocks = book[:flocks] || {} # a book from before schools simply has none
+    state.photos = book[:photos] || [] # ... and one from before the album, no album
     # A book written before seas had seeds hasn't got one; that diver gets a
     # fresh sea rather than an error.
     # Defaulted, not trusted: a book saved before any of these existed simply
@@ -1256,6 +1260,7 @@ class Game
     state.album = {}
     state.sighted = {}
     state.flocks = {}
+    state.photos = []
     state.player_name = ""
     state.credits = 0
     state.log_dives = 0

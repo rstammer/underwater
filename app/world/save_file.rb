@@ -54,7 +54,7 @@ class SaveFile
 
   def self.encode(name:, album:, sighted:, seed: nil, stash: [], flocks: {},
                   boat_x: nil, charted_west: nil, charted_east: nil,
-                  assignment_log: [], **counters)
+                  assignment_log: [], photos: [], **counters)
     lines = []
     lines << "name #{name.strip}" if name && !name.strip.empty?
     lines << "seed #{seed}" if seed
@@ -91,7 +91,42 @@ class SaveFile
     (sighted || {}).each_key do |key|
       lines << "sighted #{key}" unless album && album.key?(key)
     end
+    (photos || []).each { |photo| lines << photo_line(photo) }
     lines.join("\n")
+  end
+
+  # A photograph on one line: what it is of and how it came out, when and where,
+  # the size of the frame, and then every animal in it as key,x,y,w,h,flipped.
+  #
+  #   photo burgunder perfekt 1 4 -2 30 140 95 burgunder,38,31,64,32,0
+  def self.photo_line(photo)
+    bodies = photo[:bodies].map do |body|
+      [body[:key], body[:x], body[:y], body[:w], body[:h], body[:flip] ? 1 : 0].join(",")
+    end
+    ["photo", photo[:key], photo[:quality], photo[:flock], photo[:day], photo[:sector],
+     photo[:depth], photo[:w], photo[:h], bodies.join(";")].join(" ")
+  end
+
+  # Nil for anything that cannot be drawn any more: a species that has left the
+  # roster, a frame with no size, a line cut short. An animal nobody knows any
+  # more is taken out of an otherwise good picture.
+  def self.read_photo(parts)
+    return nil if parts.length < 10
+    return nil unless known?(parts[1]) && QUALITIES.key?(parts[2])
+    return nil unless parts[7].to_i > 0 && parts[8].to_i > 0
+
+    bodies = parts[9].split(";").map { |body| body.split(",") }.select do |body|
+      body.length == 6 && known?(body[0]) && body[3].to_i > 0 && body[4].to_i > 0
+    end
+    return nil if bodies.empty?
+
+    { key: parts[1], quality: QUALITIES[parts[2]], flock: parts[3].to_i,
+      day: parts[4].to_i, sector: parts[5].to_i, depth: parts[6].to_i,
+      w: parts[7].to_i, h: parts[8].to_i,
+      bodies: bodies.map do |body|
+        { key: body[0], x: body[1].to_i, y: body[2].to_i,
+          w: body[3].to_i, h: body[4].to_i, flip: body[5] == "1" }
+      end }
   end
 
   def self.decode(text)
@@ -139,6 +174,9 @@ class SaveFile
       book[:sighted][parts[1]] = true
     when "sighted"
       book[:sighted][parts[1]] = true if known?(parts[1])
+    when "photo"
+      photo = read_photo(parts)
+      book[:photos] << photo if photo
     end
   end
 
@@ -153,7 +191,7 @@ class SaveFile
 
   def self.blank
     book = { name: "", album: {}, sighted: {}, flocks: {}, seed: nil, stash: [],
-             assignment_log: [],
+             assignment_log: [], photos: [],
              boat_x: Game::SURFACE_BOAT_X,
              charted_west: -Game::CHART_START, charted_east: Game::CHART_START }
     COUNTERS.each { |key| book[key.to_sym] = 0 }
