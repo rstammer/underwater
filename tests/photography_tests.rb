@@ -19,6 +19,7 @@ class PhotographyTests
       args.inputs.keyboard.key_held.f = false
       game.update_camera
     end
+    args.state.frame_w = Game::FRAME_WIDE # opened right out, where the ticks are counted from
     args.inputs.keyboard.key_held.f = true
     ticks.times { game.update_camera }
     args.inputs.keyboard.key_held.f = false
@@ -487,7 +488,7 @@ class PhotographyTests
       # What the shutter says about the crop, at its longest: the biggest school
       # of the species with the longest thing to call it before you know its name.
       "6 ×  etwas Blaues, sehr Gemütliches  (unscharf)",
-      Game::FRAMING_HINT, # what the keys do while the camera is up
+      *Game::FRAMING_HINTS, # what the keys do while the camera is up
     ]
     room = Game::MESSAGE_W - 24 # a little air at each end
 

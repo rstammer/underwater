@@ -148,6 +148,7 @@ class ControlsTests
     args.state.touch_pressed = []
     game.update_camera
     assert.true! game.framing?, "the viewfinder is open after a tap"
+    args.state.frame_w = Game::FRAME_WIDE # opened right out, where the ticks are counted from
 
     args.state.touch_pressed = [:photo]
     114.times { game.update_camera }

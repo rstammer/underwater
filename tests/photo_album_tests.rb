@@ -32,6 +32,7 @@ class PhotoAlbumTests
       args.inputs.keyboard.key_held.f = false
       game.update_camera
     end
+    args.state.frame_w = Game::FRAME_WIDE # opened right out, where the ticks are counted from
     args.inputs.keyboard.key_held.f = true
     ticks.times { game.update_camera }
     args.inputs.keyboard.key_held.f = false

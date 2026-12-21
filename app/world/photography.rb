@@ -41,10 +41,26 @@ class Game
       state.shutter_down = shutter_held?
       return develop_at_the_boat if inputs.keyboard.key_down.f || tapped?(:photo)
 
-      return
+      return unload_at_the_boat
     end
 
+    state.boat_stay = 0
     update_framing
+  end
+
+  BOAT_UNLOAD_TICKS = 90 # a second and a half beside her, and the pictures go aboard
+
+  # Staying beside the boat is enough: the pictures go aboard by themselves and
+  # the camera has room again. F does the same at once. Coming back with a full
+  # camera and not knowing a key had to be pressed left it full.
+  def unload_at_the_boat
+    return state.boat_stay = 0 if (state.film_photos || []).empty? && state.film_roll.empty?
+
+    state.boat_stay = (state.boat_stay || 0) + 1
+    return unless state.boat_stay >= BOAT_UNLOAD_TICKS
+
+    state.boat_stay = 0
+    develop_at_the_boat
   end
 
   # Developing is a moment, so it stops the game and shows what came out. The

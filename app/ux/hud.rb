@@ -45,8 +45,14 @@ class Game
   # the camera as a print (render_shot_card) instead of queueing at the foot of
   # the screen behind "Rucksack voll" — one event, one place to look.
   def running_messages
-    [photo_message, framing_hint, pickup_message, fresh_message, album_message,
-     sting_message, boat_block_message, assignment_message].compact
+    lines = [photo_message, pickup_message, fresh_message, album_message,
+             sting_message, boat_block_message, assignment_message].compact
+    return lines unless framing?
+
+    # Composing, the two rows above the picture's own line say what the keys do,
+    # and whatever else would have stood there waits.
+    taken = framing_hints.map { |line| line[:slot] }
+    lines.reject { |line| taken.include?(line[:slot]) } + framing_hints
   end
 
   ASSIGNMENT_INK = [190, 206, 226]
@@ -346,8 +352,14 @@ class Game
   # It is also where the group shot becomes findable at all: without a count on
   # the screen, "two of them are in this" is something you would have to work out
   # from the developed print, a dive later.
+  NO_INK = [244, 168, 140]
+
   def photo_message
     return frame_message if framing?
+    # "No": he asked for the camera and there is no room for a picture.
+    if camera_refused?
+      return { text: "Kein Film mehr — am Boot entwickeln", slot: SLOT_PHOTO, color: NO_INK }
+    end
 
     subject = photo_subject
     return nil unless subject
@@ -376,12 +388,12 @@ class Game
 
   # What the keys do while the mode is open, because nothing else on the screen
   # says that the stick has changed hands.
-  FRAMING_HINT = "Pfeile: Rahmen  [ F ] halten: Foto  ESC: zurück"
+  FRAMING_HINTS = ["Pfeile: Rahmen     [ F ] halten: Foto",
+                   "Leertaste: weiter auf     ESC: zurück"]
 
-  def framing_hint
-    return nil unless framing?
-
-    { text: FRAMING_HINT, slot: SLOT_PICKUP, color: ENOUGH_INK }
+  def framing_hints
+    [{ text: FRAMING_HINTS[1], slot: SLOT_PICKUP, color: ENOUGH_INK },
+     { text: FRAMING_HINTS[0], slot: SLOT_NOTE, color: ENOUGH_INK }]
   end
 
   ASSIGNMENT_MARK = "★  "

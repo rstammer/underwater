@@ -3,7 +3,8 @@
 #
 #   ruby tools/make_sound_effects.rb
 #
-# So far one: the small bell that says photographs have gone into the album.
+# The small bell that says photographs have gone into the album, and the
+# "no" of a camera with no room left.
 RATE = 44_100
 
 # Mono, 16 bit. samples are floats between -1 and 1.
@@ -31,3 +32,15 @@ second = bell(0.6, [[1760.0, 0.30, 7.5], [3524.0, 0.11, 12.0], [5290.0, 0.04, 18
 late = (0.09 * RATE).to_i
 album = first.each_with_index.map { |s, i| s + (i >= late ? second[i - late].to_f : 0.0) }
 write_wav("sounds/album.wav", album)
+
+# Two short low notes, the second lower: "no". Soft-edged, so it reads as a
+# refusal rather than as an alarm.
+def blip(seconds, hz)
+  (seconds * RATE).to_i.times.map do |i|
+    t = i / RATE.to_f
+    edge = [t / 0.006, (seconds - t) / 0.03, 1.0].min
+    edge * 0.30 * (Math.sin(2 * Math::PI * hz * t) + 0.3 * Math.sin(2 * Math::PI * hz * 3 * t))
+  end
+end
+
+write_wav("sounds/no.wav", blip(0.11, 233.0) + [0.0] * (0.04 * RATE).to_i + blip(0.16, 174.6))
