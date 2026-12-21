@@ -39,6 +39,10 @@ class ShotProbeTests
     ["menu_jobs", :menu, 0, 0.3, :jobs],
     ["menu_log", :menu, 0, 0.3, :log],
     ["menu_kit", :menu, 0, 0.3, :kit],
+    ["end_drowned", :ending, 0, 0.3, :drowned], # how a dive that went wrong is told
+    ["end_eaten", :ending, 0, 0.3, :eaten],
+    ["end_crushed", :ending, 0, 0.3, :crushed],
+    ["end_taken", :ending, 0, 0.3, :taken],
     ["border", :border, 999, 0.3], # the east end of a sea that meets a different one
     ["aquarium", "Blauwasser", 40, 0.3], # one of everything with a body of its own
   ]
@@ -123,6 +127,10 @@ class ShotProbeTests
       if biome == :menu
         args.state.game_scene = "home_menu"
         args.state.boat_page = page
+      end
+      if biome == :ending
+        args.state.game_scene = "game_over"
+        args.state.death_cause = page
       end
       24.times do |i|
         stock_aquarium(args) if name == "aquarium" && i == 22

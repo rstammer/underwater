@@ -97,4 +97,63 @@ class GameOverTests
       assert.true! game.death_message.length > 0, "#{cause} has something to say"
     end
   end
+
+  # --- the screen that says so --------------------------------------------------
+
+  # Nobody dies any more, so the screen must not say that somebody did: every
+  # ending has its own word for how you got back.
+  def test_no_ending_is_called_game_over(args, assert)
+    game = build_game(args)
+    game.initialize_game(0)
+    headings = Game::DEATH_CAUSES.map do |cause|
+      args.state.death_cause = cause
+      game.death_heading
+    end
+
+    headings.each { |h| assert.false! h.upcase.include?("GAME OVER"), "\"#{h}\" is the old rule" }
+    assert.equal! headings.uniq.length, Game::DEATH_CAUSES.length, "one each (#{headings.inspect})"
+
+    args.state.death_cause = :drowned
+    assert.equal! game.death_heading, "AUFGETAUCHT"
+    args.state.death_cause = :eaten
+    assert.equal! game.death_heading, "VERJAGT"
+    args.state.death_cause = :crushed
+    assert.equal! game.death_heading, "DRUCK VERLOREN"
+  end
+
+  # The sentences are two lines long and were drawn as one: they ran out of
+  # both sides of the screen.
+  def test_every_line_of_every_ending_fits_the_screen(args, assert)
+    game = build_game(args)
+    game.initialize_game(0)
+
+    Game::DEATH_CAUSES.each do |cause|
+      args.state.death_cause = cause
+      args.state.game_scene = "game_over"
+      args.outputs.labels.clear
+      game.game_over_tick
+
+      labels = args.outputs.labels.flatten
+      assert.true! labels.any? { |l| l[:text] == game.death_heading }, "#{cause}: its heading is up"
+      labels.each do |label|
+        width = args.gtk.calcstringbox(label[:text], label[:size_enum] || 0)[0]
+        left = label[:x] - width / 2
+        assert.true! left >= 40 && left + width <= args.grid.w - 40,
+                     "#{cause}: \"#{label[:text]}\" is #{width.round} px wide"
+      end
+    end
+  end
+
+  def test_the_sentence_is_broken_into_lines_that_keep_every_word(args, assert)
+    game = build_game(args)
+    game.initialize_game(0)
+
+    Game::DEATH_CAUSES.each do |cause|
+      args.state.death_cause = cause
+      lines = game.death_lines
+
+      assert.true! lines.length >= 2, "#{cause}: more than one line (#{lines.length})"
+      assert.equal! lines.join(" "), game.death_message, "#{cause}: and nothing lost on the way"
+    end
+  end
 end

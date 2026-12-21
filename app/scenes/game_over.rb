@@ -7,24 +7,30 @@ class Game
     end
 
     cx = grid.w / 2
+    lines = death_lines
 
-    # dark backdrop + a subtly darker vignette band behind the text
+    # dark backdrop + a subtly darker band behind the text, as deep as the text
     outputs.sprites << { x: 0, y: 0, w: grid.w, h: grid.h, r: 40, g: 14, b: 16, path: :solid }
-    outputs.sprites << { x: 0, y: 330, w: grid.w, h: 200, r: 55, g: 18, b: 20, path: :solid }
+    band_bottom = ENDING_TEXT_Y - lines.length * ENDING_LINE_H - 24
+    outputs.sprites << { x: 0, y: band_bottom, w: grid.w, h: 540 - band_bottom,
+                         r: 55, g: 18, b: 20, path: :solid }
     # accent line under the heading
-    outputs.sprites << { x: cx - 200, y: 452, w: 400, h: 3, r: 205, g: 95, b: 82, path: :solid }
+    rule = $gtk.calcstringbox(death_heading, ENDING_HEAD_SIZE)[0] + 60
+    outputs.sprites << { x: cx - rule / 2, y: 446, w: rule, h: 3, r: 205, g: 95, b: 82, path: :solid }
 
     labels = []
     labels << {
-      x: cx, y: 520, text: "GAME OVER",
-      size_enum: 24, alignment_enum: 1,
+      x: cx, y: 520, text: death_heading,
+      size_enum: ENDING_HEAD_SIZE, alignment_enum: 1,
       r: 242, g: 228, b: 224,
     }
-    labels << {
-      x: cx, y: 424, text: death_message,
-      size_enum: 6, alignment_enum: 1,
-      r: 236, g: 198, b: 193,
-    }
+    lines.each_with_index do |line, i|
+      labels << {
+        x: cx, y: ENDING_TEXT_Y - i * ENDING_LINE_H, text: line,
+        size_enum: ENDING_TEXT_SIZE, alignment_enum: 1,
+        r: 236, g: 198, b: 193,
+      }
+    end
     # gentle blink so the restart prompt draws the eye
     if Kernel.tick_count.idiv(30).even?
       labels << {
@@ -38,6 +44,30 @@ class Game
   end
 
   DEATH_CAUSES = [:eaten, :drowned, :crushed, :taken].freeze
+
+  ENDING_HEAD_SIZE = 24
+  ENDING_TEXT_SIZE = 5
+  ENDING_TEXT_Y = 424
+  ENDING_LINE_H = 42
+  ENDING_TEXT_W = 900 # the widest a line of the sentence may run
+
+  # One word for how it ended. It said "GAME OVER" over every one of them,
+  # which was left from the time the diver died and contradicted the sentence
+  # right underneath: he is back on deck, the pictures are not.
+  def death_heading
+    case state.death_cause
+    when :drowned then "AUFGETAUCHT"
+    when :crushed then "DRUCK VERLOREN"
+    when :taken then "LOSGELASSEN"
+    else "VERJAGT"
+    end
+  end
+
+  # The sentence, broken where the panel ends. It was drawn as one label and
+  # ran out of both sides of the screen.
+  def death_lines
+    wrap_text(death_message, ENDING_TEXT_W, ENDING_TEXT_SIZE)
+  end
 
   # What went wrong, and how you got out of it.
   #
