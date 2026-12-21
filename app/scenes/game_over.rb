@@ -50,11 +50,11 @@ class Game
   def death_message
     case state.death_cause
     when :drowned then "Die Luft war weg. Du bist hochgetrieben, hustend, aber " \
-                       "an Bord — und die Rolle ist im Wasser geblieben."
+                       "an Bord — und die Speicherkarte ist im Wasser geblieben."
     when :crushed then "Der Anzug hat aufgegeben. Du bist gerade noch " \
                        "hochgekommen; die Kamera hat es nicht überstanden."
     when :taken then "Etwas hat dich in die Tiefe gezogen und wieder losgelassen. " \
-                     "Du weißt nicht, warum. Der Film ist hin."
+                     "Du weißt nicht, warum. Die Speicherkarte ist hin."
     else "Der Hai hat dich erwischt. Eine Schule Delfine hat ihn verjagt und " \
          "dich zum Schiff zurückgebracht — deine Fotos sind leider hinüber."
     end

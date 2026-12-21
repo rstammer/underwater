@@ -122,7 +122,7 @@ class Game
     [
       [assignment_text(job), 3, ASSIGNMENT_TITLE_INK, 46],
       [assignment_detail(job), 1, ASSIGNMENT_BODY_INK, 30],
-      ["Honorar: #{job.fee} Cr — gezahlt beim Entwickeln am Boot.", 1, ASSIGNMENT_FEE_INK, 46],
+      ["Honorar: #{job.fee} Cr — gezahlt beim Abladen am Boot.", 1, ASSIGNMENT_FEE_INK, 46],
       [state_text, 2, state_ink, 40],
       ["Unscharfe Bilder zählen nicht. Morgen früh liegt ein neuer Auftrag an.",
        0, [130, 154, 176], ASSIGNMENT_LINE_H],

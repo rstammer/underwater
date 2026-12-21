@@ -5,6 +5,7 @@ class Game
   def render_panel
     return if game_paused?
 
+    render_viewfinder_veil # under everything else here: the gauges stay bright
     render_debug
     render_gauges
     render_film_gauge
@@ -45,8 +46,14 @@ class Game
   # the camera as a print (render_shot_card) instead of queueing at the foot of
   # the screen behind "Rucksack voll" — one event, one place to look.
   def running_messages
-    [photo_message, pickup_message, fresh_message, sting_message,
-     boat_block_message, assignment_message].compact
+    lines = [photo_message, pickup_message, fresh_message, album_message,
+             sting_message, boat_block_message, assignment_message].compact
+    return lines unless framing?
+
+    # Composing, the two rows above the picture's own line say what the keys do,
+    # and whatever else would have stood there waits.
+    taken = framing_hints.map { |line| line[:slot] }
+    lines.reject { |line| taken.include?(line[:slot]) } + framing_hints
   end
 
   ASSIGNMENT_INK = [190, 206, 226]
@@ -78,7 +85,7 @@ class Game
     return nil if at_the_boat? || state.on_land || state.aboard
     return nil unless assignment_landed_recently?
 
-    { text: "Auftrag im Kasten — am Boot entwickeln", slot: SLOT_NOTE,
+    { text: "Auftrag im Kasten — am Boot abladen", slot: SLOT_NOTE,
       color: ASSIGNMENT_DONE_INK }
   end
 
@@ -141,6 +148,34 @@ class Game
     outputs.labels << { x: cx, y: y, text: line[:text], size_enum: line[:size] || 2,
                         alignment_enum: 1, vertical_alignment_enum: 1,
                         r: line[:color][0], g: line[:color][1], b: line[:color][2] }
+    return unless line[:icon] == :book
+
+    text_w = $gtk.calcstringbox(line[:text], line[:size] || 2)[0]
+    book_icon(cx - text_w / 2 - BOOK_ICON_W - 14, y - BOOK_ICON_H / 2).each do |part|
+      outputs.sprites << part
+    end
+  end
+
+  BOOK_ICON_W = 28
+  BOOK_ICON_H = 20
+  BOOK_COVER = [164, 96, 62]
+  BOOK_PAGE = [240, 232, 208]
+  BOOK_LINE = [176, 164, 138]
+
+  # A small open book, out of rectangles: a cover, two pages, the fold between
+  # them and a few lines of writing.
+  def book_icon(x, y)
+    page_w = BOOK_ICON_W / 2 - 3
+    parts = [{ x: x, y: y, w: BOOK_ICON_W, h: BOOK_ICON_H, ink: BOOK_COVER },
+             { x: x + 2, y: y + 3, w: page_w, h: BOOK_ICON_H - 5, ink: BOOK_PAGE },
+             { x: x + BOOK_ICON_W / 2 + 1, y: y + 3, w: page_w, h: BOOK_ICON_H - 5, ink: BOOK_PAGE }]
+    [x + 4, x + BOOK_ICON_W / 2 + 3].each do |line_x|
+      [7, 11, 15].each { |up| parts << { x: line_x, y: y + up, w: page_w - 4, h: 1, ink: BOOK_LINE } }
+    end
+    parts.map do |part|
+      { x: part[:x], y: part[:y], w: part[:w], h: part[:h], path: :solid,
+        r: part[:ink][0], g: part[:ink][1], b: part[:ink][2] }
+    end
   end
 
   VIEWFINDER_INK = [255, 244, 205]
@@ -159,6 +194,39 @@ class Game
 
   def viewfinder_ink
     FINDER_GRADES[frame_quality(frame_report)] || VIEWFINDER_INK
+  end
+
+  VEIL_INK = [3, 12, 24]
+  VEIL_ALPHA = 115      # the camera is up: the sea outside the frame steps back
+  VEIL_ALPHA_HELD = 175 # the shutter is down: only the picture is left
+
+  # Everything that is not the picture, as four bands round the frame — below it,
+  # above it, and one either side between those two. Clipped to the screen, so a
+  # frame at the edge simply has a narrower band there, or none.
+  def viewfinder_veil
+    rect = frame_rect
+    left = (rect[:x] - state.camera_x).clamp(0, grid.w)
+    right = (rect[:x] + rect[:w] - state.camera_x).clamp(0, grid.w)
+    bottom = (rect[:y] - state.camera_y).clamp(0, grid.h)
+    top = (rect[:y] + rect[:h] - state.camera_y).clamp(0, grid.h)
+    [{ x: 0, y: 0, w: grid.w, h: bottom },
+     { x: 0, y: top, w: grid.w, h: grid.h - top },
+     { x: 0, y: bottom, w: left, h: top - bottom },
+     { x: right, y: bottom, w: grid.w - right, h: top - bottom }].reject do |band|
+      band[:w] <= 0 || band[:h] <= 0
+    end
+  end
+
+  # The sea outside the frame goes dark while he composes, and darker still
+  # while he holds the shutter: what will be in the picture is the bright part.
+  def render_viewfinder_veil
+    return unless framing?
+
+    alpha = state.frame_closing ? VEIL_ALPHA_HELD : VEIL_ALPHA
+    viewfinder_veil.each do |band|
+      outputs.sprites << band.merge(path: :solid, a: alpha,
+                                    r: VEIL_INK[0], g: VEIL_INK[1], b: VEIL_INK[2])
+    end
   end
 
   # The crop, while you hold the shutter. Corners rather than a full rectangle:
@@ -235,7 +303,7 @@ class Game
   # frames make wide cells, thirty make sprocket holes, and the strip is the same
   # length either way.
   def render_film_gauge
-    outputs.labels << { x: GAUGE_X, y: film_label_y, text: "Film", size_enum: 0,
+    outputs.labels << { x: GAUGE_X, y: film_label_y, text: "Speicher", size_enum: 0,
                         vertical_alignment_enum: 2, # top-pinned: y is the top of
                         # the word, so it grows down into the gap and not up into
                         # the gauge above it
@@ -318,8 +386,14 @@ class Game
   # It is also where the group shot becomes findable at all: without a count on
   # the screen, "two of them are in this" is something you would have to work out
   # from the developed print, a dive later.
+  NO_INK = [244, 168, 140]
+
   def photo_message
     return frame_message if framing?
+    # "No": he asked for the camera and there is no room for a picture.
+    if camera_refused?
+      return { text: "Speicher voll — am Boot abladen", slot: SLOT_PHOTO, color: NO_INK }
+    end
 
     subject = photo_subject
     return nil unless subject
@@ -332,7 +406,7 @@ class Game
     quality = photo_quality(subject[:distance], species)
     text =
       if state.film_left.zero?
-        "Kein Film mehr — am Boot entwickeln"
+        "Speicher voll — am Boot abladen"
       elsif !improves?(species.key, quality)
         # Nothing to gain here, so it says nothing about it: the name alone, in
         # the colour that means "you have this". Being told off for swimming past
@@ -344,6 +418,16 @@ class Game
 
     { text: assignment_mark(species, 1, quality) + text, slot: SLOT_PHOTO,
       color: photo_ink(species, quality) }
+  end
+
+  # What the keys do while the mode is open, because nothing else on the screen
+  # says that the stick has changed hands.
+  FRAMING_HINTS = ["Pfeile: Rahmen     [ F ] halten: Foto",
+                   "Leertaste: weiter auf     ESC: zurück"]
+
+  def framing_hints
+    [{ text: FRAMING_HINTS[1], slot: SLOT_PICKUP, color: ENOUGH_INK },
+     { text: FRAMING_HINTS[0], slot: SLOT_NOTE, color: ENOUGH_INK }]
   end
 
   ASSIGNMENT_MARK = "★  "
@@ -554,7 +638,7 @@ class Game
     note = fresh_note
     return nil unless note && note[:fresh]
 
-    { text: "Etwas Neues! Am Boot entwickeln", slot: SLOT_NEW, color: NEW_INK }
+    { text: "Etwas Neues! Am Boot abladen", slot: SLOT_NEW, color: NEW_INK }
   end
 
   def fresh_note

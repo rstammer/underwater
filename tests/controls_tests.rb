@@ -143,9 +143,15 @@ class ControlsTests
     args.state.crawlers = []
     args.state.jellies = []
 
+    args.state.touch_pressed = [:photo] # the first tap brings the camera up
+    game.update_camera
+    args.state.touch_pressed = []
+    game.update_camera
+    assert.true! game.framing?, "the viewfinder is open after a tap"
+    args.state.frame_w = Game::FRAME_WIDE # opened right out, where the ticks are counted from
+
     args.state.touch_pressed = [:photo]
     114.times { game.update_camera }
-    assert.true! game.framing?, "the viewfinder is open while the thumb is down"
     assert.equal! args.state.film_roll.length, 0, "and nothing is spent yet"
 
     args.state.touch_pressed = []

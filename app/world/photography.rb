@@ -25,6 +25,7 @@ class Game
   def reset_film
     state.film_left = film_capacity
     state.film_roll = []
+    state.film_photos = [] # the pictures themselves ride on the film, and go with it
     state.shot_at = nil
     state.shot_note = nil
   end
@@ -37,12 +38,35 @@ class Game
   def update_camera
     if at_the_boat?
       cancel_framing if framing?
+      state.shutter_down = shutter_held?
       return develop_at_the_boat if inputs.keyboard.key_down.f || tapped?(:photo)
 
-      return
+      return unload_at_the_boat
     end
 
+    state.boat_stay = 0
     update_framing
+  end
+
+  # How many of the camera's places are taken — pictures of nothing included,
+  # which fill it as surely as the good ones.
+  def camera_used
+    film_capacity - state.film_left
+  end
+
+  BOAT_UNLOAD_TICKS = 90 # a second and a half beside her, and the pictures go aboard
+
+  # Staying beside the boat is enough: the pictures go aboard by themselves and
+  # the camera has room again. F does the same at once. Coming back with a full
+  # camera and not knowing a key had to be pressed left it full.
+  def unload_at_the_boat
+    return state.boat_stay = 0 if camera_used.zero?
+
+    state.boat_stay = (state.boat_stay || 0) + 1
+    return unless state.boat_stay >= BOAT_UNLOAD_TICKS
+
+    state.boat_stay = 0
+    develop_at_the_boat
   end
 
   # Developing is a moment, so it stops the game and shows what came out. The
@@ -159,10 +183,9 @@ class Game
     demote(quality)
   end
 
-  # Take the picture, if there is film, something to shoot, and the shot would
-  # actually be worth anything. Standing in front of the same fish must not be a
-  # way to burn the roll — a shot no better than one he already has costs
-  # nothing and does nothing.
+  # Take the picture, if there is film and something to shoot. Every picture
+  # costs a frame, whether or not it beats one he already has: a shutter that
+  # quietly refused was, from the outside, a key that did not register.
   # Whatever was inside the frame when you let go. The kraken is still the shot
   # that never lands — it reads as a subject and comes back empty, which is the
   # whole of the lure.
@@ -170,16 +193,17 @@ class Game
     return if state.film_left <= 0
     return attempt_kraken_photo if kraken_in_frame?
 
-    report = frame_report
+    rect = frame_rect
+    report = frame_report(rect)
     return unless report
 
     species = report[:species]
     quality = frame_quality(report)
     flock = report[:flock]
-    return unless improves?(species.key, quality, flock)
 
     state.film_left -= 1
     store_shot(species.key, quality, flock)
+    keep_photo(species, quality, flock, rect) # the picture itself, for the album
     note_shot(species, quality, flock)
     note_assignment_landed # ... and say so, once, if that was the day's job
     dismiss_dive_hint # he has got it; the card can go
@@ -311,6 +335,7 @@ class Game
     developed = state.film_roll.length
     state.film_roll = []
     state.film_left = film_capacity
+    file_photos # sold or not, every picture goes into the album
     save_book # the book has changed, so the book on disk changes with it
     developed
   end

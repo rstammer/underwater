@@ -24,7 +24,20 @@ class FramingTests
     game
   end
 
+  # A press and a release bring the camera up. Everything here is measured from
+  # the frame at its widest, so it is opened right out as well.
+  def open_camera(game, args)
+    args.inputs.keyboard.key_held.f = true
+    game.update_camera
+    args.inputs.keyboard.key_held.f = false
+    game.update_camera
+    args.state.frame_w = Game::FRAME_WIDE
+  end
+
+  # The next press is the shutter, and holding it closes the frame.
   def hold(game, args, ticks)
+    open_camera(game, args) unless game.framing?
+    args.state.frame_w = Game::FRAME_WIDE unless args.state.frame_closing
     args.inputs.keyboard.key_held.f = true
     ticks.times { game.update_camera }
   end
@@ -53,6 +66,7 @@ class FramingTests
     game = with_a_fish(args)
     widths = []
 
+    open_camera(game, args)
     args.inputs.keyboard.key_held.f = true
     60.times { game.update_camera; widths << args.state.frame_w }
 
@@ -214,6 +228,7 @@ class FramingTests
     game = with_a_school(args)
     perfect = 0
 
+    open_camera(game, args)
     args.inputs.keyboard.key_held.f = true
     160.times do
       game.update_camera

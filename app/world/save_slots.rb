@@ -61,7 +61,7 @@ class Game
   def encode_book
     SaveFile.encode(name: state.player_name,
                     album: state.album, sighted: state.sighted,
-                    flocks: state.flocks,
+                    flocks: state.flocks, photos: state.photos,
                     seed: state.world_seed, stash: state.stash,
                     boat_x: state.boat_x,
                     charted_west: state.charted_west,

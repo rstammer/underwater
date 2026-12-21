@@ -28,6 +28,7 @@ class Game
   BOAT_PAGES = [
     { id: :hold, title: "Lager", icon: "sprites/items/jewel.png" },
     { id: :book, title: "Artenbuch", icon: "sprites/animals/scalar_32_16/blue.png" },
+    { id: :photos, title: "Fotos", icon: "sprites/animals/scalar_32_16/orange.png" },
     { id: :jobs, title: "Aufträge", icon: "sprites/decor/flag.png" },
     { id: :log,  title: "Logbuch", icon: "sprites/decor/boat.png" },
     { id: :kit,  title: "Ausrüstung", icon: "sprites/items/jewel.png" },
@@ -106,6 +107,7 @@ class Game
     render_menu_tabs
     case state.boat_page
     when :book then render_artenbuch_page
+    when :photos then render_album_page
     when :jobs then render_jobs_page
     when :log then render_logbook_page
     when :kit then render_kit_page
@@ -159,20 +161,32 @@ class Game
     true
   end
 
-  # Sized so the whole row fits the panel with the Tab hint beside it. It was
-  # 240, which was fine for four tabs and half a tab too wide for five.
-  MENU_TAB_W = 184
+  # Each tab as wide as its own title needs. They were one width for all, which
+  # was the width of the longest word, and with a sixth page that row no longer
+  # fitted the panel beside the Tab hint.
+  MENU_TAB_GAP = 10
+
+  def menu_tabs
+    x = menu_left + MENU_PAD
+    BOAT_PAGES.map do |page|
+      w = 50 + $gtk.calcstringbox(page[:title], 2)[0].ceil + 18
+      tab = { page: page, x: x, w: w }
+      x += w + MENU_TAB_GAP
+      tab
+    end
+  end
 
   def render_menu_tabs
     y = menu_top - MENU_HEAD_H - MENU_TAB_H
-    BOAT_PAGES.each_with_index do |page, i|
-      x = menu_left + MENU_PAD + i * (MENU_TAB_W + 10)
+    menu_tabs.each do |tab|
+      page = tab[:page]
+      x = tab[:x]
       here = state.boat_page == page[:id]
 
-      outputs.sprites << { x: x, y: y, w: MENU_TAB_W, h: MENU_TAB_H,
+      outputs.sprites << { x: x, y: y, w: tab[:w], h: MENU_TAB_H,
                            r: MENU_PANEL[0], g: MENU_PANEL[1], b: MENU_PANEL[2],
                            a: here ? 255 : 130, path: :solid }
-      outputs.sprites << { x: x, y: y, w: MENU_TAB_W, h: 3,
+      outputs.sprites << { x: x, y: y, w: tab[:w], h: 3,
                            r: MENU_ACCENT[0], g: MENU_ACCENT[1], b: MENU_ACCENT[2],
                            a: here ? 255 : 0, path: :solid }
       outputs.sprites << { x: x + 26, y: y + MENU_TAB_H / 2, w: 26, h: 26,
@@ -194,6 +208,8 @@ class Game
     hint =
       if book_page?
         artenbuch_pages > 1 ? "← → blättern   ·   L / ESC zurück ins Wasser" : "L / ESC zurück ins Wasser"
+      elsif photos_page?
+        album_pages > 1 ? "← → blättern   ·   L / ESC zurück ins Wasser" : "L / ESC zurück ins Wasser"
       elsif log_page? || kit_page?
         "L / ESC zurück ins Wasser"
       else
@@ -293,9 +309,9 @@ class Game
   # window because the boat screen shows it too, on its way past.
   def assignment_state_line(job = todays_assignment)
     return ["Abgegeben. #{job.fee} Cr sind drauf.", ASSIGNMENT_DONE_INK] if assignment_paid?
-    return ["Im Kasten — entwickeln, dann zahlt das Magazin.", ASSIGNMENT_READY_INK] if assignment_done?(job)
+    return ["Im Kasten — abladen, dann zahlt das Magazin.", ASSIGNMENT_READY_INK] if assignment_done?(job)
 
-    ["Noch nicht auf dem Film.", MENU_DIM_INK]
+    ["Noch nicht im Kasten.", MENU_DIM_INK]
   end
 
   JOBS_ROW_H = 44

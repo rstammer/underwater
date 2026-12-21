@@ -18,16 +18,23 @@
 # rather than about your reflexes. Overshoot and you clip the animal, which is a
 # real photographic mistake and reads as one.
 #
-# You can swim while framing: waiting still for a shy fish and composing the
-# shot are then one continuous act instead of two modes. And letting go of the
-# frame without shooting costs nothing — film is spent by the shutter, so
-# practising is free.
+# The frame is a mode of its own (prototype, see issue #15). A press of F opens
+# it, and from then on he hangs still in the water and the stick moves the
+# *frame*: composing is separated from positioning, and a fish below him can be
+# photographed at all. Holding F closes the frame, letting go is the picture,
+# and the mode stays open for the next one until ESC. Opening and closing the
+# mode cost nothing — film is spent by the shutter, so practising is free.
 class Game
-  FRAME_WIDE = 620       # px across at its widest, the moment you press
+  FRAME_WIDE = 620       # px across at its widest — room for a whale or a school
+  FRAME_OPEN = 360       # ... what it opens at, which suits one fish better
   FRAME_TIGHT = 70       # ... and the tightest it will close to
   FRAME_CLOSE = 4.2      # px per tick it closes. About two seconds end to end
   FRAME_ASPECT = 0.68    # a picture, not a square
-  FRAME_AHEAD = 90       # px in front of him the frame sits — he shoots forwards
+  FRAME_AHEAD = 90       # px in front of him the frame opens — he shoots forwards
+  FRAME_AIM = 4.5        # px per tick the frame moves under the stick, at full tilt
+  FRAME_EASE = 0.12      # how soon it gets there, and how soon it stops: it has weight
+  FRAME_WIDEN = 4.2      # px per tick the sprint key opens it again, up to FRAME_WIDE
+  FRAME_EDGE = 40        # how near the edge of the screen its middle may go
 
   def framing?
     !!state.framing
@@ -35,7 +42,8 @@ class Game
 
   def reset_framing
     state.framing = false
-    state.frame_w = FRAME_WIDE
+    state.frame_closing = false
+    state.frame_w = FRAME_OPEN
   end
 
   # Held, not tapped: the whole mechanic is the difference between the two.
@@ -43,18 +51,82 @@ class Game
     inputs.keyboard.key_held.f || (state.touch_pressed || []).include?(:photo)
   end
 
+  # A press is the key going down, not the key being down: the press that opens
+  # the mode must not start closing the frame, or every way in would be the
+  # first second of a photograph.
   def update_framing
-    if shutter_held?
-      open_frame unless framing?
-      close_frame
-    elsif framing?
-      release_shutter
+    held = shutter_held?
+    pressed = held && !state.shutter_down
+    state.shutter_down = held
+
+    unless framing?
+      return unless pressed
+
+      return state.film_left > 0 ? open_frame : refuse_camera
     end
+
+    aim_frame
+    state.frame_closing = true if pressed
+    return unless state.frame_closing
+
+    held ? close_frame : release_shutter
   end
 
   def open_frame
     state.framing = true
-    state.frame_w = FRAME_WIDE
+    state.frame_closing = false
+    state.frame_w = FRAME_OPEN
+    state.frame_dx = state.direction == :left ? -FRAME_AHEAD : FRAME_AHEAD
+    state.frame_dy = 0
+    state.frame_vx = 0
+    state.frame_vy = 0
+  end
+
+  REFUSE_TICKS = 120
+  NO_SOUND = "sounds/no.wav" # written by tools/make_sound_effects.rb
+
+  # No room left for a picture: the camera stays down and says why. Coming up
+  # anyway would be a mode in which nothing can be done.
+  def refuse_camera
+    state.camera_refused_at = Kernel.tick_count
+    outputs.sounds << NO_SOUND
+  end
+
+  def camera_refused?
+    !!state.camera_refused_at && Kernel.tick_count - state.camera_refused_at <= REFUSE_TICKS
+  end
+
+  # The stick, while the mode is open. The frame has weight: it takes a moment
+  # to get going and a moment to stop, which is what lets it be set down on a
+  # fish instead of jumping past it. It is kept on the screen — you photograph
+  # what you can see — and he turns to face whatever it is on.
+  def aim_frame
+    want_x = (will_right? ? 1 : 0) - (will_left? ? 1 : 0)
+    want_y = (will_up? ? 1 : 0) - (will_down? ? 1 : 0)
+    state.frame_vx = eased_speed(state.frame_vx || 0, want_x)
+    state.frame_vy = eased_speed(state.frame_vy || 0, want_y)
+
+    reach = CAMERA_ANCHOR_X - FRAME_EDGE
+    height = diver_height_on_screen
+    state.frame_dx = (state.frame_dx + state.frame_vx).clamp(-reach, reach)
+    state.frame_dy = (state.frame_dy + state.frame_vy).clamp(FRAME_EDGE - height,
+                                                             SCREEN_HEIGHT - FRAME_EDGE - height)
+    state.direction = state.frame_dx < 0 ? :left : :right if state.frame_dx.abs >= 1
+    widen_frame if will_sprint? && !state.frame_closing
+  end
+
+  # Towards full tilt while the stick is over, towards rest once it is not —
+  # and properly at rest in the end, not creeping along at a thousandth of a px.
+  def eased_speed(speed, want)
+    speed += (want * FRAME_AIM - speed) * FRAME_EASE
+    want.zero? && speed.abs < 0.05 ? 0 : speed
+  end
+
+  # The sprint key, which has nothing else to do while he hangs still: it opens
+  # the frame back out, for the animals and the schools the opening size cuts.
+  def widen_frame
+    state.frame_w += FRAME_WIDEN
+    state.frame_w = FRAME_WIDE if state.frame_w > FRAME_WIDE
   end
 
   def close_frame
@@ -67,23 +139,39 @@ class Game
     reset_framing
   end
 
+  # How far up the screen he is, which is what the frame's room above and below
+  # him hangs on. Where the view has not found him yet — the tick he is put
+  # somewhere new — the frame is given the room it would have around the middle.
+  def diver_height_on_screen
+    height = state.camera_y ? state.depth_y - state.camera_y : -1
+    height.between?(0, SCREEN_HEIGHT) ? height : SCREEN_HEIGHT / 2
+  end
+
   # The shot first, *then* the viewfinder shuts. The other way round reset the
   # frame to its widest before take_photo ever looked at it, so every photograph
   # came out as the wide-open shot however carefully it had been composed — and
   # the composition worked perfectly right up to the moment it was used.
+  #
+  # The mode stays open afterwards, open again and where he left it: the next
+  # picture is usually of the same animal. Unless that was the last one there
+  # was room for — then the camera goes down by itself.
   def release_shutter
     take_photo
-    reset_framing
+    state.frame_closing = false
+    state.frame_w = FRAME_OPEN
+    reset_framing if state.film_left <= 0
   end
 
   # Where the camera is pointed, in world coordinates. Ahead of him rather than
   # on him: you photograph what you are facing, and a frame centred on the diver
   # would put him in his own pictures.
   def frame_rect
-    w = state.frame_w || FRAME_WIDE
+    w = state.frame_w || FRAME_OPEN
     h = w * FRAME_ASPECT
     ahead = state.direction == :left ? -FRAME_AHEAD : FRAME_AHEAD
-    { x: state.diver_global_x + ahead - w / 2, y: state.depth_y - h / 2, w: w, h: h }
+    dx = framing? ? state.frame_dx : ahead
+    dy = framing? ? state.frame_dy : 0
+    { x: state.diver_global_x + dx - w / 2, y: state.depth_y + dy - h / 2, w: w, h: h }
   end
 
   # Everything that could be *in* a picture, as bodies rather than points. Read
@@ -94,7 +182,7 @@ class Game
     offset = world_index * SCREEN_WIDTH
     list = creatures_in_view.map do |creature|
       sprite = creature.to_h
-      { species: creature.species,
+      { species: creature.species, flip: sprite[:flip_horizontally],
         rect: { x: offset + sprite[:x], y: sprite[:y], w: sprite[:w], h: sprite[:h] } }
     end
     if shark_present?

@@ -13,6 +13,13 @@ class PhotographyTests
   # 114 ticks brings the frame from 620 px down to about 140, which is where a
   # 64x32 fish fills it properly without being clipped (measured).
   def shoot(game, args, ticks: 114)
+    unless game.framing? # a press and a release bring the camera up first
+      args.inputs.keyboard.key_held.f = true
+      game.update_camera
+      args.inputs.keyboard.key_held.f = false
+      game.update_camera
+    end
+    args.state.frame_w = Game::FRAME_WIDE # opened right out, where the ticks are counted from
     args.inputs.keyboard.key_held.f = true
     ticks.times { game.update_camera }
     args.inputs.keyboard.key_held.f = false
@@ -111,16 +118,17 @@ class PhotographyTests
     assert.equal! args.state.film_roll.length, 0, "no film, no photo"
   end
 
-  # Standing in front of the same fish must not be a way to fill the roll.
-  def test_the_same_shot_twice_costs_no_film(args, assert)
+  # Every picture costs a frame, also one he already has. The shutter used to
+  # refuse such a shot without a word, which read as a key that did not register.
+  def test_the_same_shot_twice_costs_film_twice(args, assert)
     game = diving_with_a_fish(args)
     shoot(game, args)
     before = args.state.film_left
 
     shoot(game, args)
 
-    assert.equal! args.state.film_left, before, "nothing spent on a shot he already has"
-    assert.equal! args.state.film_roll.length, 1
+    assert.equal! args.state.film_left, before - 1, "a picture is a picture"
+    assert.equal! args.state.film_roll.length, 1, "the roll still keeps the best of each"
   end
 
   # A better shot of the same fish replaces the one on the roll. "Better" is a
@@ -480,6 +488,7 @@ class PhotographyTests
       # What the shutter says about the crop, at its longest: the biggest school
       # of the species with the longest thing to call it before you know its name.
       "6 ×  etwas Blaues, sehr Gemütliches  (unscharf)",
+      *Game::FRAMING_HINTS, # what the keys do while the camera is up
     ]
     room = Game::MESSAGE_W - 24 # a little air at each end
 
