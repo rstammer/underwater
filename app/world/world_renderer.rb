@@ -14,6 +14,11 @@ class Game
 
   GREEN = [96, 146, 74]       # the green cap on rock that stands well out of the water
   GREEN_CAP = 10              # how thick that band of grass is
+  TURF_CAP = 28               # the turf picture: blades, the band, roots thinning out
+  TURF_BLADES = 8             # ... of which this much stands up past the rock's edge
+  BEACH_LIP = [250, 234, 190] # the dry top of a beach, a shade lighter than its body
+  FLOOR_FACE = 150            # how strongly the face shows on the sea floor's cross-section,
+  SAND_FACE = 110             # ... and on a beach: sand has less to show than rock
   GREEN_MIN = 96             # rock must clear the water by this much to grow grass — bare wet
                              # rock at the waterline and the low skerries stay stone
   ISLAND_ROCK = [138, 122, 102] # sun-bleached stone — an island wears its own colour,
@@ -62,7 +67,21 @@ class Game
     "wheel"       => { path: "sprites/decor/wheel.png",       w: 11, h: 14 },
     "anchor"      => { path: "sprites/decor/anchor.png",      w: 9,  h: 11 },
     "chest"       => { path: "sprites/decor/chest.png",       w: 12, h: 8 },
+    # The sea floor's own growth, as tools/make_seabed_sprites.rb prints it.
+    "sea_grass"  => { path: "sprites/decor/sea_grass.png",  w: 14, h: 10 },
+    "shell"      => { path: "sprites/decor/shell.png",      w: 8,  h: 6 },
+    "pebbles"    => { path: "sprites/decor/pebbles.png",    w: 14, h: 5 },
+    "sponge"     => { path: "sprites/decor/sponge.png",     w: 14, h: 12 },
+    "anemone"    => { path: "sprites/decor/anemone.png",    w: 12, h: 9 },
+    "tube_worms" => { path: "sprites/decor/tube_worms.png", w: 10, h: 10 },
+    "bones"      => { path: "sprites/decor/bones.png",      w: 22, h: 7 },
+    "boulder"    => { path: "sprites/decor/boulder.png",    w: 18, h: 10 },
+    "kelp"       => { path: "sprites/decor/kelp.png",       w: 18, h: 84 },
   }
+
+  # How far, in degrees, a thing leans to and fro in the current. Whatever is
+  # not listed stands still.
+  DECOR_SWAY = { "seaweed" => 3, "kelp" => 1.4, "sea_grass" => 4, "anemone" => 2 }.freeze
 
   # A shark only prowls in shark biomes, and never while the diver is up
   # breathing at the surface.
@@ -107,7 +126,8 @@ class Game
     return nil if at_open_surface?
     return nil if state.aboard
 
-    reach = fog_radius(current_world.biome) + FogOfWar::CELL
+    radius = fog_radius(current_world.biome)
+    reach = radius + fog_pad(radius) + FogOfWar::CELL
     [state.player_x - reach, state.player_x + reach]
   end
 
@@ -125,7 +145,7 @@ class Game
   def fog_color(biome)
     b = biome.water_bottom
     dim = 0.45 * (0.35 + 0.65 * light_at(state.depth_y))
-    [(b[0] * dim).to_i, (b[1] * dim).to_i, (b[2] * dim).to_i]
+    shaded([b[0] * dim, b[1] * dim, b[2] * dim])
   end
 
   # Draw the visible slice of the world: water fills the screen (the diver's
@@ -134,6 +154,8 @@ class Game
   # scroll past, and the home boat if the starting segment is in view.
   def render_world
     outputs.sprites << world_water(current_world)
+    outputs.sprites << sea_depth # the far ground, the light, the specks — behind everything
+    outputs.sprites << swell     # ... or, from the air, the sky lying on the water
     outputs.sprites << sky_fill
     # Distance, before anything near is drawn: the island has to occlude it.
     render_backdrop
@@ -260,22 +282,6 @@ class Game
                          path: sprite[:path] }
   end
 
-  # Daylight sky above the waterline, filling whatever the camera reveals once
-  # the diver rises. Empty (nothing to draw) while he's deep and the camera rests.
-  def sky_fill
-    waterline = WATERLINE_Y - state.camera_y
-    return [] if waterline >= SCREEN_HEIGHT
-
-    { x: 0, y: waterline, w: grid.w, h: SCREEN_HEIGHT - waterline,
-      r: 135, g: 206, b: 235, path: :solid }
-  end
-
-  # The bright line where water meets sky.
-  def surface_line
-    { x: 0, y: WATERLINE_Y - state.camera_y - 3, w: grid.w, h: 6,
-      r: 200, g: 230, b: 245, path: :solid }
-  end
-
   # How much daylight reaches a world y: full at the waterline, fading through
   # the twilight zone, essentially gone in the abyss. Water *and* sand read from
   # this, so the deep looks deep instead of just further down the same picture.
@@ -302,18 +308,6 @@ class Game
     (0..2).map { |i| ((bottom[i] + (top[i] - bottom[i]) * (1.0 - t)) * dim).to_i }
   end
 
-  # Water fills the whole screen; each band takes its colour from the world depth
-  # it currently shows, so the gradient stays put in the world as you dive
-  # through it. The sky is painted over the part above the waterline.
-  def world_water(world)
-    band_h = SCREEN_HEIGHT / WATER_BANDS
-    (0...WATER_BANDS).map do |i|
-      y = i * band_h
-      c = water_color_at(y + state.camera_y, world.biome)
-      { x: 0, y: y, w: grid.w, h: band_h + 1, r: c[0], g: c[1], b: c[2], path: :solid }
-    end
-  end
-
   # The sea floor, drawn as terraces: adjacent columns of the same height become
   # one solid filled downward from the sand surface, topped by a lighter cap.
   # Terraces vary in width and their heights snap to a grid, so the bottom reads
@@ -324,29 +318,55 @@ class Game
     body = world.biome.floor_colors[1].map { |c| c - 14 }
     cap = world.biome.floor_colors[0]
     tiles = []
+    bodies = []
+    # Where the next sea begins, and what its floor is made of: the last
+    # stretch of this one runs into it instead of stopping on a line.
+    east = east_sea(world)
+    edge = (dx + state.camera_x).round + world.columns * World::COLUMN_WIDTH
+    east_body = east && east.floor_colors[1].map { |c| c - 14 }
     each_run(world.floor) do |top, first_col, width|
       y = top - state.camera_y
       next if y < 0 || y - FLOOR_FILL_DEPTH > SCREEN_HEIGHT # this terrace is off screen
 
       x = first_col * World::COLUMN_WIDTH + dx
       w = width * World::COLUMN_WIDTH + 1
+      # Counted for the faces before the fog has its say, as the rock is.
+      bodies << [(x + state.camera_x).round, top - FLOOR_FILL_DEPTH, w, top - SAND_CAP / 2, FLOOR_FACE]
       next if behind_the_fog?(window, x, w)
 
-      shade = (top.idiv(WorldGenerator::FLOOR_STEP) % 5 - 2) * 4 # strata, not stripes
+      shade = strata_shade(top)
       dim = light_at(top)
       tiles << sand({ x: x, y: y - FLOOR_FILL_DEPTH, w: w, h: FLOOR_FILL_DEPTH }, body, shade, dim)
-      tiles << sand({ x: x, y: y - 4, w: w, h: 4 }, cap, shade, dim) # sunlit cap
+      lip = cap
+      if east
+        wx = (x + state.camera_x).round
+        tiles.concat(blend(edge, -1, wx, top - FLOOR_FILL_DEPTH, w, FLOOR_FILL_DEPTH, lit(east_body, shade, dim)))
+        lip = toward(cap, east.floor_colors[0], ramp_share(wx, w, edge))
+      end
+      # The sunlit top of it: a bright lip, ripples and pebbles, thinning out
+      # into the plain colour below.
+      tiles.concat(grain("sand", x, y - SAND_CAP, w, SAND_CAP, lit(lip, shade, dim)))
     end
-    tiles
+    # The faces go on last, over the lips: one for each stretch of terraces of
+    # about a height, starting below the lowest lip among them.
+    tiles.concat(rock_faces(bodies, window))
+  end
+
+  STRATA_SHADE = 2 # how far one terrace's tone is from the next
+
+  # Ground at a different height is a slightly different tone, so terraces can
+  # be told apart. Slightly: every terrace is a column on the screen, and at
+  # twice this the floor read as a row of blocks standing side by side — the
+  # strata are drawn by the face now, and only need this as a hint.
+  def strata_shade(height)
+    (height.idiv(WorldGenerator::FLOOR_STEP) % 5 - 2) * STRATA_SHADE
   end
 
   # A solid rect in a floor colour, tinted by its strata shade and dimmed by how
   # little daylight is left down there.
   def sand(rect, color, shade, dim)
-    rect.merge(r: ((color[0] + shade) * dim).to_i,
-               g: ((color[1] + shade) * dim).to_i,
-               b: ((color[2] + shade) * dim).to_i,
-               path: :solid)
+    tint = lit(color, shade, dim)
+    rect.merge(r: tint[0], g: tint[1], b: tint[2], path: :solid)
   end
 
   # How lit a slab of rock is, judged by the highest point of it you can see: an
@@ -380,14 +400,103 @@ class Game
     return [] unless world.roof
 
     tiles = []
+    bodies = []
     each_run(world.roof) do |slabs, first_col, width|
       next if slabs.nil? || slabs.empty?
-      next if behind_the_fog?(window, first_col * World::COLUMN_WIDTH + dx,
-                              width * World::COLUMN_WIDTH + 1)
 
-      slabs.each { |rock| roof_slab(tiles, world, rock, first_col, width, dx) }
+      # Behind the fog a slab is not drawn, but it is still counted for the
+      # faces: which slabs share one must not depend on where the fog stands,
+      # or a face would change its cut as he swims past it.
+      hidden = behind_the_fog?(window, first_col * World::COLUMN_WIDTH + dx,
+                               width * World::COLUMN_WIDTH + 1)
+      slabs.each { |rock| roof_slab(hidden ? nil : tiles, bodies, world, rock, first_col, width, dx) }
     end
-    tiles
+    tiles.concat(material_blends(bodies, window))
+    tiles.concat(rock_faces(bodies, window))
+  end
+
+  TURF_ROOTS = 20 # px below a crown that belong to its grass and stay clear of sand
+
+  # Sand lying against the rock beside it. A beach ended on a ruled line where
+  # its slab met the next one; now it drifts on over the rock for a way, as
+  # high as the beach itself is piled. One ramp from each end of a beach, and
+  # the rock slabs it crosses share a sprite wherever the drift is the same
+  # height on them — on a slope that is all of them.
+  # bodies: as rock_faces takes them, with [5] the material, [6] shade, [7] dim.
+  def material_blends(bodies, window = nil)
+    sands = bodies.select { |body| body[5] == :sand }
+    return [] if sands.empty?
+
+    rocks = bodies.select { |body| body[5] == :rock }
+    strips = []
+    sands.each do |beach|
+      west = beach[0]
+      east = beach[0] + beach[2] - 1
+      [[east, 1], [west, -1]].each do |from, towards|
+        # The beach goes on past this end: nothing to drift onto.
+        next if sands.any? do |other|
+          !other.equal?(beach) && ((towards > 0 ? other[0] : other[0] + other[2] - 1) - from).abs <= 2
+        end
+
+        zone = towards > 0 ? from : from - BLEND_W
+        color = lit(BEACH_SAND, beach[6], beach[7])
+        rocks.each do |rock|
+          next if rock[0] + rock[2] <= zone || rock[0] >= zone + BLEND_W
+
+          bottom = [beach[1], rock[1]].max
+          top = [beach[3], rock[3] - TURF_ROOTS].min
+          next if top - bottom < 8
+
+          last = strips.last
+          if last && last[:from] == from && last[:bottom] == bottom && last[:top] == top &&
+             (last[:x] + last[:w] - rock[0]).abs <= 1
+            last[:w] = rock[0] + rock[2] - last[:x]
+          else
+            strips << { from: from, towards: towards, x: rock[0], w: rock[2],
+                        bottom: bottom, top: top, color: color }
+          end
+        end
+      end
+    end
+    strips.flat_map do |s|
+      next [] if behind_the_fog?(window, s[:x] - state.camera_x, s[:w])
+
+      blend(s[:from], s[:towards], s[:x], s[:bottom], s[:w], s[:top] - s[:bottom], s[:color])
+    end
+  end
+
+  FACE_STEP = 20 # px: slabs whose tops and bottoms differ by no more than this share a face
+
+  # The faces of the rock, laid on after its colours. A slope is a staircase of
+  # one-column slabs, and a face per column would be a sprite per column — so
+  # neighbours of about the same height are joined and get one face between
+  # them, as high as the lowest and as deep as the shallowest of them.
+  # bodies: [world x, bottom, width, top, strength], in the order the columns run.
+  def rock_faces(bodies, window = nil)
+    spans = []
+    open = []
+    bodies.each do |x, bottom, w, top, strength|
+      span = open.find do |s|
+        (s[:x] + s[:w] - x).abs <= 1 && s[:strength] == strength &&
+          (s[:top] - top).abs <= FACE_STEP && (s[:bottom] - bottom).abs <= FACE_STEP
+      end
+      if span
+        span[:w] = x + w - span[:x]
+        span[:top] = top if top < span[:top]
+        span[:bottom] = bottom if bottom > span[:bottom]
+      else
+        # Whatever lies to the left of this column and was not carried on is done.
+        done, open = open.partition { |s| s[:x] + s[:w] < x - 1 }
+        spans.concat(done)
+        open << { x: x, bottom: bottom, w: w, top: top, strength: strength }
+      end
+    end
+    spans.concat(open)
+    spans.flat_map do |s|
+      next [] if behind_the_fog?(window, s[:x] - state.camera_x, s[:w])
+
+      face(s[:x], s[:bottom], s[:w], s[:top] - s[:bottom], s[:strength])
+    end
   end
 
   # Where the sea stops you seeing rock. From in the water that is the waterline
@@ -405,7 +514,7 @@ class Game
 
   # One slab of a column run: its body, the lit rim under it, and grass on top if
   # it stands far enough out of the water.
-  def roof_slab(tiles, world, rock, first_col, width, dx)
+  def roof_slab(tiles, bodies, world, rock, first_col, width, dx)
     top = [rock[:crown], state.camera_y + SCREEN_HEIGHT].min
     bottom = [rock[:ceiling], state.camera_y].max
     bottom = surface_clip_y if !submerged_visible? && bottom < surface_clip_y
@@ -420,19 +529,44 @@ class Game
            end
     x = first_col * World::COLUMN_WIDTH + dx
     w = width * World::COLUMN_WIDTH + 1
-    shade = (rock[:ceiling].idiv(WorldGenerator::FLOOR_STEP) % 5 - 2) * 4
+    shade = strata_shade(rock[:ceiling])
     dim = roof_light(top)
 
+    material = if rock[:sand] then :sand
+               elsif rock[:wood] then :wood
+               else :rock
+               end
+    wx = (x + state.camera_x).round
+    bodies << [wx, bottom, w, top, rock[:sand] ? SAND_FACE : 255, material, shade, dim]
+    return unless tiles # behind the fog: counted, not drawn
+
     tiles << sand({ x: x, y: bottom - state.camera_y, w: w, h: top - bottom }, body, shade, dim)
+    # Rock under water is the colour of its sea, so it too has to run into the
+    # next one. An island is its own stone whatever sea it stands in.
+    rim = world.biome.floor_colors[0]
+    east = material == :rock && !island ? east_sea(world) : nil
+    if east
+      edge = (dx + state.camera_x).round + world.columns * World::COLUMN_WIDTH
+      tiles.concat(blend(edge, -1, wx, bottom, w, top - bottom, lit(east.floor_colors[2], shade, dim)))
+      rim = toward(rim, east.floor_colors[0], ramp_share(wx, w, edge))
+    end
     # The lit rim goes on the underside of the rock — but only when that
     # underside is the thing being looked at. Drawn at the slab's own ceiling
     # regardless, it survived the clip above: a skerry's ceiling is 160 px below
     # the water, so from the surface every island trailed a four-pixel brown line
     # across the open sea in front of it, rock with no rock attached to it.
-    tiles << sand({ x: x, y: bottom - state.camera_y, w: w, h: 4 },
-                  world.biome.floor_colors[0], shade, dim) if bottom == rock[:ceiling]
-    tiles << sand({ x: x, y: rock[:crown] - state.camera_y - GREEN_CAP, w: w, h: GREEN_CAP },
-                  GREEN, shade, 1.0) if grassy # grass on top of the island
+    if bottom == rock[:ceiling]
+      tiles.concat(grain("rock", x, bottom - state.camera_y - ROCK_HANG, w, ROCK_LIP,
+                         lit(rim, shade, dim)))
+    end
+    crown = rock[:crown] - state.camera_y
+    return unless island && top == rock[:crown] # the top of it is in the picture
+
+    if grassy # grass on top of the island, blades standing up past its edge
+      tiles.concat(grain("turf", x, crown - TURF_CAP + TURF_BLADES, w, TURF_CAP, lit(GREEN, shade, 1.0)))
+    elsif rock[:sand] # a beach: the same grain the sea floor has
+      tiles.concat(grain("sand", x, crown - SAND_CAP, w, SAND_CAP, lit(BEACH_LIP, shade, 1.0)))
+    end
   end
 
   # Air trapped under rock — the cave's own little sky, with the water surface
@@ -455,7 +589,8 @@ class Game
     decorations = decorations.select { |d| d[:y] >= WATERLINE_Y } unless submerged_visible?
     decorations.map do |d|
       sprite = DECOR_SPRITES[d[:kind]]
-      sway = d[:kind] == "seaweed" ? Math.sin((Kernel.tick_count + d[:x]) / 45.0) * 3 : 0
+      lean = DECOR_SWAY[d[:kind]]
+      sway = lean ? Math.sin((Kernel.tick_count + d[:x]) / 45.0) * lean : 0
       drift_x, drift_y = decor_drift(d)
       tint = decor_tint(d, world)
       {
@@ -475,8 +610,7 @@ class Game
   # Decorations keep their own colour but lose light with depth, so nothing glows
   # down in the dark.
   def decor_tint(d, _world)
-    v = (255 * light_at(d[:y])).to_i
-    [v, v, v]
+    shaded([255 * light_at(d[:y])] * 3)
   end
 
   # Most decor stands still. Gulls don't — they drift over the coast on a long,
@@ -523,8 +657,15 @@ class Game
   # Before the first dive the card carries the story instead of the actions —
   # same card, same place, so the opening is something the boat says rather than
   # a screen to click past.
+  BOAT_TAG_W = 300
+
+  # Wide for the lines at the wheel, narrow for the tag that asks you aboard.
+  def boat_hint_width
+    state.aboard ? BOAT_HINT_W : BOAT_TAG_W
+  end
+
   def render_boat_hint
-    render_boat_card(boat_action_lines, BOAT_HINT_W,
+    render_boat_card(boat_action_lines, boat_hint_width,
                      boat_x - state.camera_x,
                      WATERLINE_Y + 210 - state.camera_y)
   end
@@ -567,34 +708,20 @@ class Game
        size: 0, color: [232, 202, 150] }]
   end
 
+  # In the water she only asks you aboard. Everything she answers to is on
+  # the deck (app/scenes/deck.rb) — this used to be the list of it, a card that
+  # had grown to cover the boat it hung over.
   def boat_action_lines
     return sailing_lines if state.aboard
 
     lines = [{ text: "Dein Boot", size: 2, color: [232, 244, 252] }]
     lines << { text: "Anzug wird repariert", size: 0, color: [232, 202, 150], blink: true } if repairing_suit?
-    lines << { text: "Aktionen", size: 0, color: [132, 168, 194] }
-    if camera_used > 0
-      lines << { text: "[ F ]  Fotos abladen (#{camera_used})",
-                 size: 0, color: [232, 226, 150] }
-    end
-    lines << { text: "[ T ]  #{boat_card_assignment}", size: 0, color: boat_card_assignment_ink }
-    lines << { text: "[ E ]  Ablegen — Boot versetzen", size: 0, color: [232, 226, 150] }
-    lines << { text: "[ S ]  Schlafen — Tag #{state.day} beenden", size: 0, color: [180, 214, 180] }
-    lines << { text: "[ L ]  Logbuch & Lager", size: 0, color: [150, 198, 224] }
-    lines << { text: "[ I ]  Alles einlagern (#{state.inventory.length})", size: 0, color: [150, 198, 224] }
-    lines << { text: "[ Q ]  Spiel beenden", size: 0, color: [150, 198, 224] }
+    lines << { text: "[ L ]  an Bord gehen", size: 0, color: [232, 226, 150] }
     lines
   end
 
-  # The job, in the list of things you can do here. Its own state is worth a
-  # word: a job already delivered is not something to go and read.
-  def boat_card_assignment
-    return "Tagesauftrag — erledigt" if assignment_paid?
-    return "Tagesauftrag — im Kasten" if assignment_done?
-
-    "Tagesauftrag ansehen"
-  end
-
+  # The colour the job is named in on the deck: its own state is worth a
+  # glance, since a job already delivered is not something to go and read.
   def boat_card_assignment_ink
     return [180, 214, 180] if assignment_paid?
     return [232, 226, 150] if assignment_done?

@@ -180,9 +180,9 @@ class IntroTests
     assert.true! args.state.dive_hint_pending, "and the camera's rules still to come"
   end
 
-  # And the boat's card is the boat's actions, always — it never carries the
-  # story any more, so it never has to be got rid of.
-  def test_the_boat_card_is_the_boats_actions(args, assert)
+  # And the boat's tag is the way aboard, always — it never carries the story
+  # any more, so it never has to be got rid of.
+  def test_the_boat_tag_is_the_way_aboard(args, assert)
     game = build_game(args)
     game.initialize_game(0)
     game.type_name(["P", "i", "a"])
@@ -192,8 +192,8 @@ class IntroTests
     game.area1_tick
     text = args.outputs.labels.flatten.map { |label| label[:text] }.join(" ")
 
-    assert.false! text.include?("Neugier"), "no story on the card"
-    assert.true! text.include?("Logbuch"), "just what the boat can do for you"
+    assert.false! text.include?("Neugier"), "no story on the tag"
+    assert.true! text.include?("an Bord"), "just the way aboard"
   end
 
   # A retry after drowning drops you straight back in — no name screen, no story.
@@ -404,7 +404,7 @@ class IntroTests
     assert.true! game.breathing?
   end
 
-  # Alongside the boat a little card explains what home is for. It only shows up
+  # Alongside the boat a little tag says how to get aboard. It only shows up
   # there — everywhere else the screen stays clear of captions.
   def test_the_boat_greets_you_when_you_are_alongside(args, assert)
     game = build_game(args)
@@ -415,8 +415,8 @@ class IntroTests
     game.area1_tick
     text = args.outputs.labels.map { |label| label[:text] }.join(" ")
 
-    assert.true! text.include?("Boot"), "the card names the boat"
-    assert.true! text.include?("Logbuch"), "and offers what home is for"
+    assert.true! text.include?("Boot"), "the tag names the boat"
+    assert.true! text.include?("an Bord"), "and asks you aboard"
   end
 
   # The 'Anzug wird repariert' line is only on the card while there's damage to

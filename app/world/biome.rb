@@ -7,12 +7,12 @@ class Biome
   # the same name, which is unfortunate but true to what they are: one is set
   # dressing on the sand, the other is a page in the Artenbuch.
   attr_reader :name, :water_top, :water_bottom, :floor_colors, :fog,
-              :seaweed, :coral, :starfish,
+              :seaweed, :coral, :starfish, :growth,
               :fish_count, :crab_count, :anchored_count, :shark
 
   def initialize(name:, water_top:, water_bottom:, floor_colors:, fog:,
                  seaweed:, coral:, starfish:,
-                 fish_count:, shark:, crab_count: 0, anchored_count: 0)
+                 fish_count:, shark:, crab_count: 0, anchored_count: 0, growth: {})
     @name = name
     @water_top = water_top
     @water_bottom = water_bottom
@@ -21,6 +21,10 @@ class Biome
     @seaweed = seaweed
     @coral = coral
     @starfish = starfish
+    # What grows and lies here beyond those three, which every sea shares: a
+    # kind of decor and how many of it to a segment. This is what makes a kelp
+    # forest more than a sandbank with extra seaweed.
+    @growth = growth
     @fish_count = fish_count
     @crab_count = crab_count
     @anchored_count = anchored_count
@@ -34,6 +38,7 @@ class Biome
     floor_colors: [[242, 208, 169], [238, 200, 143], [225, 188, 109]],
     fog: 0.12,
     seaweed: 5, coral: 1, starfish: 4,
+    growth: { "sea_grass" => 8, "shell" => 4, "pebbles" => 4 },
     fish_count: 6, crab_count: 3, shark: false,
   )
 
@@ -44,6 +49,7 @@ class Biome
     floor_colors: [[120, 132, 96], [96, 112, 78], [78, 96, 66]],
     fog: 0.42,
     seaweed: 16, coral: 2, starfish: 2,
+    growth: { "kelp" => 9, "sea_grass" => 4, "pebbles" => 2 },
     fish_count: 9, crab_count: 2, shark: false,
     # Not coral — the seahorse, which grips a frond and stays. Few of them: the
     # whole point of a seahorse is that you have to find one.
@@ -57,6 +63,7 @@ class Biome
     floor_colors: [[236, 196, 150], [210, 150, 120], [180, 120, 110]],
     fog: 0.18,
     seaweed: 6, coral: 10, starfish: 5,
+    growth: { "sponge" => 5, "anemone" => 6, "shell" => 2 },
     fish_count: 12, crab_count: 3, shark: false,
     # Enough that a stretch of reef is a reef rather than a sandbank with three
     # ornaments on it — and the one biome where the colonies are the point.
@@ -73,6 +80,7 @@ class Biome
     floor_colors: [[86, 88, 76], [70, 72, 62], [54, 56, 50]],
     fog: 0.62,
     seaweed: 4, coral: 2, starfish: 2,
+    growth: { "boulder" => 2 },
     fish_count: 5, crab_count: 4, shark: false,
   )
 
@@ -83,6 +91,7 @@ class Biome
     floor_colors: [[60, 66, 84], [48, 54, 72], [38, 44, 60]],
     fog: 0.70,
     seaweed: 3, coral: 1, starfish: 1,
+    growth: { "tube_worms" => 4, "boulder" => 4, "bones" => 1 },
     fish_count: 4, crab_count: 2, shark: true,
   )
 
@@ -103,6 +112,7 @@ class Biome
     floor_colors: [[70, 84, 110], [58, 70, 94], [46, 56, 78]],
     fog: 0.05,
     seaweed: 1, coral: 0, starfish: 1,
+    growth: { "boulder" => 2, "pebbles" => 2 },
     fish_count: 3, crab_count: 1, shark: false,
   )
 
@@ -114,6 +124,7 @@ class Biome
     floor_colors: [[64, 78, 82], [52, 64, 70], [42, 52, 58]],
     fog: 0.52,
     seaweed: 2, coral: 1, starfish: 1,
+    growth: { "sea_grass" => 2, "boulder" => 2, "anemone" => 2 },
     fish_count: 3, crab_count: 2, shark: false,
   )
 

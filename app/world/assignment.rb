@@ -9,23 +9,31 @@
 # not "have you got it" but "can you get it today".
 #
 # The kinds are deliberately answerable from things the game already knows about
-# a photograph. Nothing here needed a new property on a species or a new number
-# on the roll except the sector, which a shot ought to have remembered anyway.
+# a photograph: which animal, how many, how sharp, where, how deep and how late
+# in the day. The first four asked about the animal and the place; the rest ask
+# about *properties* — something big, something rare, something from the kelp —
+# so the same day's job can be done three different ways, and which way is up
+# to him.
+#
+# count is whatever number the kind needs: animals in a flock, different
+# animals on a card, metres of depth. subject is its word: a family of animals
+# (a habitat, as Species has it) or the name of a sea.
 class Assignment
-  attr_reader :kind, :species_key, :count, :sector, :fee
+  attr_reader :kind, :species_key, :count, :sector, :subject, :fee
 
-  def initialize(kind:, fee:, species_key: nil, count: 1, sector: 0)
+  def initialize(kind:, fee:, species_key: nil, count: 1, sector: 0, subject: nil)
     @kind = kind
     @fee = fee
     @species_key = species_key
     @count = count
     @sector = sector
+    @subject = subject
   end
 
   # Identity for a test and for the save file's sake — two assignments with the
   # same key are the same job.
   def key
-    "#{@kind}:#{@species_key}:#{@count}:#{@sector}"
+    "#{@kind}:#{@species_key}:#{@count}:#{@sector}:#{@subject}"
   end
 
   def species
@@ -72,7 +80,10 @@ class Game
 
   def assignment_pool(rng)
     known = assignable_species
-    pool = [shore_assignment(rng), sector_assignment(rng)]
+    pool = [shore_assignment(rng), sector_assignment(rng),
+            variety_assignment(rng, known), night_assignment, biome_assignment(rng),
+            deep_assignment(rng)]
+    pool.concat(property_assignments(rng, known))
     unless known.empty?
       pick = known[(rng.float * known.length).to_i]
       pool << Assignment.new(kind: :species, species_key: pick.key,
@@ -87,6 +98,82 @@ class Game
       end
     end
     pool.compact
+  end
+
+  BIG_CM = 100  # "something big" is longer than a metre,
+  SMALL_CM = 10 # ... "something tiny" shorter than ten centimetres
+  # The families a job may ask for, by the habitat the roster files them under.
+  FAMILIES = %w[floor sessile drift].freeze
+  DEEP_STEPS = [30, 50, 70, 90, 110].freeze # metres a deep job may name
+
+  # Jobs about what kind of animal it is. Each only once he has seen one that
+  # would do, the same rule the species jobs keep: it is always a job he knows
+  # how to go and do.
+  def property_assignments(rng, known)
+    jobs = []
+    sharp = known[(rng.float * known.length).to_i]
+    if sharp
+      jobs << Assignment.new(kind: :perfect, species_key: sharp.key,
+                             fee: cap(ASSIGNMENT_BASE + 20 + (sharp.fee * 3).idiv(2)))
+    end
+    jobs << Assignment.new(kind: :big, fee: cap(ASSIGNMENT_BASE + 50)) if known.any? { |s| s.size_cm >= BIG_CM }
+    jobs << Assignment.new(kind: :small, fee: cap(ASSIGNMENT_BASE + 25)) if known.any? { |s| tiny?(s) }
+    jobs << Assignment.new(kind: :rare, fee: cap(ASSIGNMENT_BASE + 90)) if known.any? { |s| s.rarity == :rare }
+    families = FAMILIES.select { |family| known.any? { |s| s.habitat.to_s == family } }
+    unless families.empty?
+      family = families[(rng.float * families.length).to_i]
+      jobs << Assignment.new(kind: :family, subject: family, fee: cap(ASSIGNMENT_BASE + 25))
+    end
+    jobs
+  end
+
+  def tiny?(species)
+    species.size_cm > 0 && species.size_cm < SMALL_CM
+  end
+
+  # Different animals on one card. Three is a thing anybody can do on his first
+  # morning; more than that is asked once the book shows he knows where to look.
+  def variety_assignment(rng, known)
+    most = 3 + known.length.idiv(6)
+    most = 6 if most > 6
+    count = 3 + (rng.float * (most - 2)).to_i
+    count = most if count > most
+    Assignment.new(kind: :variety, count: count, fee: cap(ASSIGNMENT_BASE + count * 18))
+  end
+
+  # Anything at all, as long as the light was going when he took it.
+  def night_assignment
+    Assignment.new(kind: :night, fee: cap(ASSIGNMENT_BASE + 45))
+  end
+
+  # A sea on his chart, and the nearest sector of it to steer for. Not the sea
+  # the boat is lying in — that would be a job done from the ladder.
+  def biome_assignment(rng)
+    west = (state.charted_west || -CHART_START).to_i
+    east = (state.charted_east || CHART_START).to_i
+    here = boat_sector
+    home = world_at(here).biome.name
+    seas = {}
+    (west..east).each do |sector|
+      name = world_at(sector).biome.name
+      next if name == home
+      seas[name] = sector if seas[name].nil? || (sector - here).abs < (seas[name] - here).abs
+    end
+    names = seas.keys.sort
+    return nil if names.empty?
+
+    name = names[(rng.float * names.length).to_i]
+    Assignment.new(kind: :biome, subject: name, sector: seas[name], fee: cap(ASSIGNMENT_BASE + 35))
+  end
+
+  # A depth he has already been to — never one the job would have to teach him.
+  def deep_assignment(rng)
+    steps = DEEP_STEPS.select { |metres| metres <= state.log_best.to_i }
+    roll = rng.float
+    return nil if steps.empty?
+
+    metres = steps[(roll * steps.length).to_i]
+    Assignment.new(kind: :deep, count: metres, fee: cap(ASSIGNMENT_BASE + metres))
   end
 
   # Seen it, and it is a thing a photograph can be of — the kraken is a rumour
@@ -139,13 +226,37 @@ class Game
   def shot_satisfies?(job, shot)
     return false if shot[:quality] == :unscharf
 
+    species = Species[shot[:key]]
     case job.kind
     when :species then shot[:key] == job.species_key
     when :flock   then shot[:key] == job.species_key && (shot[:flock] || 1) >= job.count
-    when :shore   then Species[shot[:key]]&.habitat == :shore
+    when :shore   then species&.habitat == :shore
     when :sector  then shot[:sector] == job.sector
+    when :perfect then shot[:key] == job.species_key && shot[:quality] == :perfekt
+    when :big     then !species.nil? && species.size_cm >= BIG_CM
+    when :small   then !species.nil? && tiny?(species)
+    when :family  then species&.habitat.to_s == job.subject
+    when :rare    then species&.rarity == :rare
+    when :deep    then shot[:depth].to_i >= job.count
+    when :night   then shot[:night] == true
+    when :biome   then world_at(shot[:sector].to_i).biome.name == job.subject
+    when :variety then sharp_on_the_card(shot[:key]).length >= job.count
     else false
     end
+  end
+
+  # The different animals the card holds a usable frame of, with this one added:
+  # a variety job is the one question asked of the card rather than of a frame,
+  # so the frame that satisfies it is whichever one completes the set.
+  def sharp_on_the_card(key)
+    keys = (state.film_roll || []).reject { |shot| shot[:quality] == :unscharf }.map { |shot| shot[:key] }
+    keys << key
+    keys.uniq
+  end
+
+  # The light is going: evening or night, the last third of the day.
+  def dusk?
+    time_of_day == :abend || time_of_day == :nacht
   end
 
   # Handed in already today? Kept as the day it was paid rather than as a flag,
@@ -198,9 +309,29 @@ class Game
     when :flock   then "#{job.count} × #{job.species.name} auf einem Bild"
     when :shore   then "Etwas vom Strand — was oben an Land lebt"
     when :sector  then "Eine Aufnahme aus Sektor #{job.sector}"
+    when :perfect then "Ein perfektes Bild von: #{job.species.name}"
+    when :big     then "Etwas Großes — länger als ein Meter"
+    when :small   then "Etwas Winziges — kleiner als zehn Zentimeter"
+    when :family  then FAMILY_TEXT[job.subject] || ""
+    when :rare    then "Etwas Seltenes"
+    when :variety then "#{job.count} verschiedene Arten auf einer Speicherkarte"
+    when :deep    then "Eine Aufnahme aus #{job.count} m Tiefe oder mehr"
+    when :night   then "Eine Aufnahme in der Dämmerung"
+    when :biome   then "Ein Bild #{BIOME_FROM[job.subject] || job.subject}"
     else ""
     end
   end
+
+  FAMILY_TEXT = { "floor" => "Etwas mit Panzer und Beinen",
+                  "sessile" => "Etwas, das festgewachsen ist",
+                  "drift" => "Eine Qualle" }.freeze
+  FAMILY_SHORT = { "floor" => "ein Krebstier", "sessile" => "etwas Festgewachsenes",
+                   "drift" => "eine Qualle" }.freeze
+  # "Out of the kelp", "off the reef": German wants a different preposition for
+  # nearly every sea.
+  BIOME_FROM = { "Sandbank" => "von der Sandbank", "Kelpwald" => "aus dem Kelpwald",
+                 "Riff" => "vom Riff", "Wrack" => "vom Wrack", "Tiefsee" => "aus der Tiefsee",
+                 "Blauwasser" => "aus dem Blauwasser", "Quallenfeld" => "aus dem Quallenfeld" }.freeze
 
   # The short form, for the line that has to share the screen with the sea.
   def assignment_short(job = todays_assignment)
@@ -211,6 +342,15 @@ class Game
     when :flock   then "#{job.count} × #{job.species.name}"
     when :shore   then "etwas vom Strand"
     when :sector  then "Sektor #{job.sector}"
+    when :perfect then "#{job.species.name}, perfekt"
+    when :big     then "etwas über 1 m"
+    when :small   then "etwas unter 10 cm"
+    when :family  then FAMILY_SHORT[job.subject] || ""
+    when :rare    then "etwas Seltenes"
+    when :variety then "#{job.count} verschiedene Arten"
+    when :deep    then "tiefer als #{job.count} m"
+    when :night   then "ein Bild in der Dämmerung"
+    when :biome   then "etwas #{BIOME_FROM[job.subject] || job.subject}"
     else ""
     end
   end

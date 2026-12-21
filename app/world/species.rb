@@ -22,6 +22,9 @@ class Species
 
   SCALAR = "sprites/animals/scalar_32_16/"
   BASS = "sprites/animals/bass1_32_16/"
+  # Bodies of our own (tools/make_fish_sprites.rb): everything that is not one
+  # of the two fish above in another colour.
+  SWIMMERS = "sprites/animals/swimmers/"
   SHELLS = "sprites/animals/crustaceans/"
   JELLIES = "sprites/animals/jellies/"
   # Everything that holds on rather than swims: the corals, and the seahorse
@@ -30,7 +33,7 @@ class Species
 
   attr_reader :key, :name, :latin, :sheet, :frame_w, :frame_h, :frames_per_row,
               :biomes, :shallowest, :deepest, :rarity, :fee, :habitat, :tease, :shy,
-              :size_cm, :photo_span, :shoal
+              :size_cm, :photo_span, :shoal, :sizes
 
   # habitat says *where in the water* a species lives, and so which of the sea's
   # populations it belongs to: :water is the swarm in the column, :floor walks on
@@ -65,10 +68,15 @@ class Species
   # sea puts two fish together in the first place. It is loosely the opposite of
   # rarity — herring come in numbers, the lanternbearer does not, and the shark
   # least of all — so it doubles as a difficulty curve for group shots.
+  #
+  # sizes is how large it is *drawn*: the scales a specimen may come at, one
+  # rolled per animal. Mostly small with a bigger one now and then, unless the
+  # animal is one that does not come small — a turtle the length of a herring
+  # reads as a toy, whatever size_cm says.
   def initialize(key:, name:, latin:, sheet:, biomes:, shallowest:, deepest:,
                  rarity:, fee:, tease:, size_cm: 0, frame_w: 32, frame_h: 16,
                  frames_per_row: 8, habitat: :water, shy: 0, photo_span: 1,
-                 shoal: 1)
+                 shoal: 1, sizes: [1, 1, 1, 2])
     @key = key
     @name = name
     @latin = latin
@@ -87,6 +95,7 @@ class Species
     @size_cm = size_cm
     @photo_span = photo_span
     @shoal = shoal
+    @sizes = sizes
   end
 
   def shoals?
@@ -161,10 +170,53 @@ class Species
         fee: 18),
 
     new(key: "laternentraeger", name: "Fahler Laternenträger", latin: "Lucerna abyssi",
-        sheet: SCALAR + "purple.png", biomes: ["Tiefsee", "Quallenfeld", "Wrack"],
+        sheet: SWIMMERS + "laternentraeger.png", biomes: ["Tiefsee", "Quallenfeld", "Wrack"],
         shallowest: 95, deepest: 260, rarity: :rare, tease: "blass, leuchtet vor sich hin",
-        shy: 200, size_cm: 38,
+        shy: 200, size_cm: 38, sizes: [2],
         fee: 45),
+
+    new(key: "sprotte", name: "Flinke Silbersprotte", latin: "Sprattus argenteus",
+        sheet: SWIMMERS + "sprotte.png", biomes: ["Sandbank", "Kelpwald", "Blauwasser"],
+        shallowest: 0, deepest: 60, rarity: :common, tease: "klein, silbern, nie allein",
+        shy: 100, shoal: 8, size_cm: 11, sizes: [2], # ten px of fish: at 1 it is a speck
+        fee: 4),
+
+    new(key: "kugelfisch", name: "Stachliger Kugelfisch", latin: "Tetraodon inflatus",
+        sheet: SWIMMERS + "kugelfisch.png", biomes: ["Sandbank", "Riff"],
+        shallowest: 5, deepest: 60, rarity: :uncommon, tease: "rund, stachlig, leicht beleidigt",
+        shy: 160, size_cm: 30, sizes: [1, 2],
+        fee: 15),
+
+    new(key: "pfeilhecht", name: "Silberner Pfeilhecht", latin: "Sphyraena sagitta",
+        sheet: SWIMMERS + "pfeilhecht.png", biomes: ["Blauwasser", "Kelpwald"],
+        shallowest: 10, deepest: 120, rarity: :uncommon, tease: "lang, silbern, sehr eilig",
+        shy: 180, shoal: 3, size_cm: 95, sizes: [2],
+        fee: 20),
+
+    new(key: "muraene", name: "Mürrische Muräne", latin: "Muraena morosa",
+        sheet: SWIMMERS + "muraene.png", biomes: ["Riff", "Wrack", "Tiefsee"],
+        shallowest: 20, deepest: 110, rarity: :uncommon, tease: "lang, gefleckt, schaut böse",
+        shy: 140, size_cm: 120, sizes: [2],
+        fee: 24),
+
+    new(key: "sandrochen", name: "Sanfter Sandrochen", latin: "Raja placida",
+        sheet: SWIMMERS + "sandrochen.png", biomes: ["Sandbank", "Blauwasser"],
+        shallowest: 15, deepest: 110, rarity: :uncommon, tease: "flach wie ein Drachen, mit Schwanz",
+        shy: 170, size_cm: 140, sizes: [2, 2, 3],
+        fee: 26),
+
+    new(key: "kalmar", name: "Scheuer Pfeilkalmar", latin: "Loligo timida",
+        sheet: SWIMMERS + "kalmar.png", biomes: ["Blauwasser", "Tiefsee", "Quallenfeld"],
+        shallowest: 50, deepest: 220, rarity: :uncommon, tease: "schwimmt rückwärts, viele Arme",
+        shy: 190, shoal: 3, size_cm: 60, sizes: [1, 2],
+        fee: 30),
+
+    # Not shy at all: it has seen divers come and go for a hundred years.
+    new(key: "schildkroete", name: "Alte Meeresschildkröte", latin: "Chelonia antiqua",
+        sheet: SWIMMERS + "schildkroete.png", biomes: ["Riff", "Kelpwald", "Sandbank"],
+        shallowest: 0, deepest: 50, rarity: :rare, tease: "trägt ihr Haus und hat es nicht eilig",
+        size_cm: 110, sizes: [2, 2, 3],
+        fee: 48),
 
     new(key: "schattenhai", name: "Schwarzer Schattenhai", latin: "Carcharias umbra",
         sheet: "sprites/animals/dark_shark_32_32/shark.png",
@@ -227,6 +279,20 @@ class Species
 
     # Down where the suit already complains. The last page of the crustacean
     # chapter costs the same kind of nerve the Laternenträger does.
+    new(key: "garnele", name: "Rosa Putzergarnele", latin: "Lysmata rosea",
+        sheet: SHELLS + "garnele.png", frame_w: 20, frame_h: 12, habitat: :floor,
+        biomes: ["Riff", "Kelpwald"],
+        shallowest: 5, deepest: 85, rarity: :common, tease: "rosa, fast durchsichtig, putzt alles",
+        size_cm: 6,
+        fee: 9),
+
+    new(key: "pfeilschwanz", name: "Uralter Pfeilschwanzkrebs", latin: "Limulus antiquus",
+        sheet: SHELLS + "pfeilschwanz.png", frame_w: 20, frame_h: 12, habitat: :floor,
+        biomes: ["Sandbank", "Tiefsee"],
+        shallowest: 30, deepest: 150, rarity: :uncommon, tease: "ein Helm mit einem Stachel hinten dran",
+        size_cm: 55,
+        fee: 24),
+
     new(key: "abgrundkrabbe", name: "Blasse Abgrundkrabbe", latin: "Macrocheira abyssi",
         sheet: SHELLS + "abgrundkrabbe.png", frame_w: 20, frame_h: 12, habitat: :floor,
         biomes: ["Tiefsee", "Blauwasser", "Wrack"],

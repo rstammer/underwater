@@ -155,10 +155,37 @@ class Game
       "Was oben an Land lebt, nicht im Wasser. Eine Insel ansteuern, an Land gehen, dort suchen."
     when :sector
       "#{assignment_bearing(job.sector)} Die Tiefenanzeige oben rechts nennt den Sektor, in dem du gerade bist."
+    when :perfect
+      "Diesmal zählt nur „perfekt“: nah heran, ruhig halten, das Tier ganz im Rahmen. " \
+        "#{assignment_where(job.species)}"
+    when :big
+      "Welches, ist egal. Wie groß ein Tier ist, steht im Artenbuch bei jedem, das du schon hast. " \
+        "Große brauchen Abstand, sonst passt nur eine Flanke ins Bild."
+    when :small
+      "Welches, ist egal. Wie groß ein Tier ist, steht im Artenbuch. Die Kleinsten sitzen am Boden und am Strand."
+    when :family
+      FAMILY_DETAIL[job.subject] || ""
+    when :rare
+      "Ein Tier, das man nicht jeden Tag sieht. Die seltenen leben tief oder sind scheu — oder beides."
+    when :variety
+      "Egal welche, aber jede scharf — und alle auf derselben Karte, bevor du am Boot ablädst."
+    when :deep
+      "Irgendein Tier, aber dort unten fotografiert. Die Tiefe steht oben rechts."
+    when :night
+      "Irgendein Tier, fotografiert am Abend oder in der Nacht. Die Tageszeit steht oben rechts — " \
+        "bis dahin also Energie übrig lassen."
+    when :biome
+      "Welches Tier, ist egal — es muss nur dort aufgenommen sein. #{assignment_bearing(job.sector)}"
     else
       ""
     end
   end
+
+  FAMILY_DETAIL = {
+    "floor" => "Krebse, Krabben, Hummer: alles, was über den Meeresboden läuft.",
+    "sessile" => "Korallen und was sich sonst festhält, statt zu schwimmen. Am Riff und im Tang.",
+    "drift" => "Sie treiben im Quallenfeld und im Blauwasser. Abstand halten — manche brennen.",
+  }.freeze
 
   # Where an animal lives, in the words the game already uses for it.
   def assignment_where(species)

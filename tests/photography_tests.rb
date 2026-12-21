@@ -272,11 +272,12 @@ class PhotographyTests
   def test_no_row_of_the_book_falls_through_the_footer(args, assert)
     game = at_the_boat_with_everything_sighted(args)
 
-    game.home_menu_tick
+    args.outputs.labels.clear
+    game.render_boat_page
 
-    below = args.outputs.labels.flatten.select { |l| l[:y] < game.body_bottom - 2 }
-    assert.equal! below.length, 1,
-                  "only the footer hint sits down there (#{below.map { |l| l[:text] }.inspect})"
+    below = args.outputs.labels.flatten.select { |l| l[:y] < game.body_bottom }
+    assert.equal! below.length, 0,
+                  "the footer is the footer's (#{below.map { |l| l[:text] }.inspect})"
   end
 
   # The Artenbuch lists only what you've seen — sighted or documented — so it
@@ -307,20 +308,21 @@ class PhotographyTests
     assert.equal! game.artenbuch_rows.length, 0, "nothing seen, nothing listed"
   end
 
-  def test_tab_turns_to_the_book_and_back(args, assert)
+  def test_tab_turns_to_the_book_and_on(args, assert)
     game = build_game(args)
     game.initialize_game(0)
     game.spawn_at_surface
     args.state.game_scene = "area1"
     game.toggle_home_menu(true)
-    assert.false! game.book_page?, "it opens on what you just brought up"
+    assert.false! game.book_page?, "it opens on the deck"
 
     args.inputs.keyboard.key_down.tab = true
     game.update_boat_page
-    assert.true! game.book_page?, "Tab turns to the Artenbuch"
+    game.update_boat_page
+    assert.true! game.book_page?, "Tab walks past the hold to the Artenbuch"
 
     game.update_boat_page
-    assert.false! game.book_page?, "and back again"
+    assert.false! game.book_page?, "and on again"
   end
 
   # On the book page the arrows must not be quietly shuffling the hold about

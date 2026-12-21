@@ -16,6 +16,7 @@ require "app/scenes/game_over.rb"
 require "app/scenes/area1.rb"
 require "app/scenes/area2.rb"
 require "app/scenes/home_menu.rb"
+require "app/scenes/deck.rb"
 require "app/scenes/pause.rb"
 
 require "app/entities/dark_shark.rb"
@@ -40,6 +41,7 @@ require "app/world/island_world.rb"
 require "app/world/world_stream.rb"
 require "app/world/world_renderer.rb"
 require "app/world/backdrop.rb"
+require "app/world/scenery.rb"
 require "app/world/items.rb"
 require "app/world/photography.rb"
 require "app/world/framing.rb"
@@ -138,13 +140,13 @@ class Game
     update_controls # touch: read the on-screen joystick and buttons into intents
     update_shop      # L at the island shop opens Andi's, and closes it again
     update_shop_input # ... and inside it the arrows and E work the shelf
-    update_home_menu # L at the boat opens the boat screen and closes it again
+    update_home_menu # L at the boat goes aboard, and L again goes back in the water
     update_exchange  # and while it's open, the arrows and E sort pack against hold
-    update_boat_page # ... and Tab turns to the Artenbuch and back
+    update_boat_page # ... and Tab or a number turns its pages
+    update_deck      # ... and on the first of them the boat's own keys work
     update_artenbuch_paging # ... and the arrows turn its pages
     update_album_paging # ... and the photo album's
     update_escape    # ESC: out of the boat screen, or out of the dive to the title
-    quit_game if at_the_boat? && inputs.keyboard.key_down.q # Q at the boat quits
     update_sleep # S at the boat ends the day
     update_assignment_key # T at the boat reads out the day's job
     update_assignment_view
@@ -1288,8 +1290,53 @@ class Game
   def render_diver
     return if state.aboard
 
-    outputs.sprites << state.diver.to_h
+    outputs.sprites << diver_sprites
     render_fog
+  end
+
+  FLOAT_LIFT = 8        # px he rides higher than his middle says while he treads water,
+  FLOAT_LIFT_SWIM = 14  # ... and while he swims along it, lying flat
+  FLOAT_SINK = 12       # px below his resting place by which that has gone again
+  RIPPLE_INK = [236, 246, 252].freeze
+
+  # Floating in the open sea: head out, not standing on anything, not in the air.
+  def afloat?
+    at_open_surface? && !on_land? && !state.airborne && !state.aboard
+  end
+
+  # Him, as he is drawn. Under water and on land that is the whole picture.
+  # Afloat it is only what is out of the water: from the air the sea is a
+  # mirror with the sky lying on it, and his legs showing through it made him
+  # stand in front of the water rather than in it. So the picture is cut at the
+  # waterline, he rides a little higher so there are shoulders to see, bobs,
+  # and the water closes round him with a ripple either side.
+  def diver_sprites
+    whole = state.diver.to_h
+    return [whole] unless afloat?
+
+    waterline = WATERLINE_Y - state.camera_y
+    sunk = (WATERLINE_Y - SURFACE_FLOAT_DEPTH - state.depth_y).clamp(0, FLOAT_SINK)
+    lift = (state.swim_pose ? FLOAT_LIFT_SWIM : FLOAT_LIFT) * (1.0 - sunk / FLOAT_SINK.to_f)
+    bob = Math.sin(Kernel.tick_count / 28.0) * 1.5
+    top = state.player_y + Diver::HEIGHT + lift + bob
+    rows = ((top - waterline) / 2).floor
+    rows = Diver::HEIGHT if rows > Diver::HEIGHT
+    ripples = float_ripples(waterline)
+    return ripples if rows < 1
+
+    [{ x: state.player_x - Diver::WIDTH, y: waterline, w: Diver::WIDTH * 2, h: rows * 2,
+       path: whole[:path], flip_horizontally: whole[:flip_horizontally],
+       source_x: whole[:source_x], source_y: whole[:source_y] + Diver::HEIGHT - rows,
+       source_w: Diver::WIDTH, source_h: rows }] + ripples
+  end
+
+  def float_ripples(waterline)
+    ink = shaded(RIPPLE_INK)
+    spread = 2 + Math.sin(Kernel.tick_count / 19.0) * 2
+    [-1, 1].map do |side|
+      { x: state.player_x + side * (15 + spread) - 5, y: waterline - 1, w: 10, h: 2,
+        path: :solid, r: ink[0], g: ink[1], b: ink[2], a: 210 }
+    end
   end
 
   # The dark closing in around him. It belongs to the *world*, not to the diver —
@@ -1301,9 +1348,11 @@ class Game
     return if at_open_surface? # no fog at the surface — there's daylight up here
 
     biome = current_world.biome
+    color = fog_color(biome)
     outputs.sprites << FogOfWar.new(state.diver,
-                                    radius: fog_radius(biome),
-                                    color: fog_color(biome)).to_a
+                                    radius: fog_radius(biome) + fog_pad(fog_radius(biome)),
+                                    color: color).to_a
+    outputs.sprites << fog_edge(fog_radius(biome), color)
   end
 end
 

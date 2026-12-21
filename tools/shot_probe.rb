@@ -1,0 +1,140 @@
+# Takes "screenshots" without a window. Run through the test runner, which works
+# headless:
+#
+#   ./dragonruby . --test tools/shot_probe.rb && python3 tools/shot.py
+#
+# Each scene below puts the diver somewhere, lets the game tick for a moment and
+# writes everything it drew that frame — every sprite and label, in order — to
+# logs/shot_<name>.txt. tools/shot.py paints those lists into PNGs with the real
+# sprite files. Not a test: it asserts nothing about the game.
+class ShotProbeTests
+  SCENES = [
+    # name, biome (nil = wherever the boat is, :island = on the shop island,
+    # :coast = afloat beside it), depth in metres, how much of the day is gone
+    ["surface", nil, 0, 0.0],
+    ["noon", nil, 0, 0.42],
+    ["evening", nil, 0, 0.75],
+    ["night", nil, 0, 0.95],
+    ["island", :island, 0, 0.3],
+    ["coast", :coast, 0, 0.72],
+    ["shallow", "Sandbank", 8, 0.0],
+    ["reef", "Riff", 14, 0.3],
+    ["kelp", "Kelpwald", 30, 0.3],
+    ["mid", "Sandbank", 45, 0.0],
+    ["dusk_dive", "Riff", 20, 0.75],
+    ["night_dive", "Sandbank", 30, 0.95],
+    ["deep", "Tiefsee", 120, 0.3],
+    ["blue", "Blauwasser", 60, 0.3],
+    ["jelly", "Quallenfeld", 70, 0.3],
+    # 999 m: as deep as the place goes, which puts him on the sea floor
+    ["sand_floor", "Sandbank", 999, 0.3],
+    ["kelp_floor", "Kelpwald", 999, 0.3],
+    ["reef_floor", "Riff", 999, 0.3],
+    ["deep_floor", "Tiefsee", 999, 0.3],
+    ["boat", :boat, 0, 0.3],            # alongside, with her tag over her
+    ["menu_deck", :menu, 0, 0.3, :deck], # aboard: the boat's screen, page by page
+    ["menu_hold", :menu, 0, 0.3, :hold],
+    ["menu_book", :menu, 0, 0.3, :book],
+    ["menu_photos", :menu, 0, 0.3, :photos],
+    ["menu_jobs", :menu, 0, 0.3, :jobs],
+    ["menu_log", :menu, 0, 0.3, :log],
+    ["menu_kit", :menu, 0, 0.3, :kit],
+    ["border", :border, 999, 0.3], # the east end of a sea that meets a different one
+    ["aquarium", "Blauwasser", 40, 0.3], # one of everything with a body of its own
+  ]
+
+  def dump(args, name)
+    lines = []
+    args.outputs.sprites.flatten.compact.each do |sprite|
+      hash = sprite.is_a?(Hash) ? sprite : sprite.to_h
+      lines << "S\t" + hash.map { |key, value| "#{key}=#{value}" }.join("\t")
+    end
+    args.outputs.labels.flatten.compact.each do |label|
+      lines << "L\t" + label.map { |key, value| "#{key}=#{value}" }.join("\t")
+    end
+    args.gtk.write_file("logs/shot_#{name}.txt", lines.join("\n"))
+  end
+
+  # Every animal that has a sheet of its own, hung in the water round the diver.
+  def stock_aquarium(args)
+    keys = Species::ALL.select { |s| s.sheet.start_with?(Species::SWIMMERS) }.map { |s| s.key }
+    args.state.fish = keys.each_with_index.map do |key, i|
+      species = Species[key]
+      angle = i * 6.283 / keys.length
+      Creature.new(args, 0, species: species, size: species.sizes.max, speed: 0,
+                   x: SCREEN_WIDTH / 2 + Math.cos(angle) * 190 - 30,
+                   y: args.state.depth_y + Math.sin(angle) * 150,
+                   from_x: 0, to_x: SCREEN_WIDTH, low: args.state.depth_y - 400, high: args.state.depth_y + 400)
+    end
+  end
+
+  def sector_of(game, biome)
+    return 0 unless biome
+
+    found = (1..60).flat_map { |i| [i, -i] }.find { |i| game.world_at(i).biome.name == biome }
+    found || 0
+  end
+
+  def test_shots(args, assert)
+    only = (args.gtk.read_file("logs/shot_only.txt") || "").strip
+    SCENES.each do |name, biome, metres, gone, page|
+      next unless only.empty? || only.split(",").include?(name)
+
+      game = Game.new
+      game.args = args
+      game.initialize_game(0)
+      args.state.game_scene = "area1"
+      args.state.energy = ENERGY_MAX * (1.0 - gone)
+      sector = biome.is_a?(String) ? sector_of(game, biome) : 0
+      x = sector * SCREEN_WIDTH + SCREEN_WIDTH / 2
+      x = args.state.diver_global_x if biome.nil?
+      if biome == :island || biome == :coast
+        sector = IslandWorld::SHOP_SECTOR
+        island = IslandWorld.new(WorldGenerator.generate(sector), sector)
+        x = IslandWorld.first_x_for(sector) + (biome == :island ? island.span / 2 : -260)
+      end
+      if biome == :boat || biome == :menu
+        x = game.boat_x + 40
+        # Something to show: a few animals in the book, a job, a little money.
+        %w[burgunder hornhering taschenkrebs sprotte kugelfisch].each do |key|
+          args.state.sighted[key] = true
+          args.state.album[key] = :gut
+        end
+        args.state.credits = 340
+        args.state.inventory = ["jewel"]
+      end
+      if biome == :border
+        # The shallowest of them, so there is light to see it by.
+        sector = (1..60).select do |i|
+          game.world_at(i).biome.name != game.world_at(i + 1).biome.name &&
+            !args.state.island_sectors.include?(i) && !args.state.island_sectors.include?(i + 1)
+        end.max_by { |i| WorldGenerator.floor_y_at((i + 1) * SCREEN_WIDTH) }
+        x = (sector + 1) * SCREEN_WIDTH - 110
+      end
+      args.state.diver_global_x = x
+      floor = WorldGenerator.floor_y_at(x)
+      wanted = WATERLINE_Y - metres * PIXELS_PER_METRE
+      args.state.depth_y = [wanted, floor + 60].max unless metres.zero?
+      args.state.depth_y = WATERLINE_Y + 400 if biome == :island
+      game.clamp_depth
+      game.center_camera
+      40.times { game.update_depth_and_camera } if biome == :island
+      game.current_world
+      if biome == :menu
+        args.state.game_scene = "home_menu"
+        args.state.boat_page = page
+      end
+      24.times do |i|
+        stock_aquarium(args) if name == "aquarium" && i == 22
+        args.outputs.sprites.clear
+        args.outputs.labels.clear
+        game.tick
+      end
+      dump(args, name)
+      puts "shot #{name}: sector #{sector}, biome #{game.current_world.biome.name}, " \
+           "#{((WATERLINE_Y - args.state.depth_y) / PIXELS_PER_METRE).round} m, " \
+           "#{args.outputs.sprites.flatten.compact.length} sprites"
+    end
+    assert.true! true
+  end
+end
