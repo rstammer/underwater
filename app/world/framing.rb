@@ -18,16 +18,20 @@
 # rather than about your reflexes. Overshoot and you clip the animal, which is a
 # real photographic mistake and reads as one.
 #
-# You can swim while framing: waiting still for a shy fish and composing the
-# shot are then one continuous act instead of two modes. And letting go of the
-# frame without shooting costs nothing — film is spent by the shutter, so
-# practising is free.
+# The frame is a mode of its own (prototype, see issue #15). A press of F opens
+# it, and from then on he hangs still in the water and the stick moves the
+# *frame*: composing is separated from positioning, and a fish below him can be
+# photographed at all. Holding F closes the frame, letting go is the picture,
+# and the mode stays open for the next one until ESC. Opening and closing the
+# mode cost nothing — film is spent by the shutter, so practising is free.
 class Game
   FRAME_WIDE = 620       # px across at its widest, the moment you press
   FRAME_TIGHT = 70       # ... and the tightest it will close to
   FRAME_CLOSE = 4.2      # px per tick it closes. About two seconds end to end
   FRAME_ASPECT = 0.68    # a picture, not a square
-  FRAME_AHEAD = 90       # px in front of him the frame sits — he shoots forwards
+  FRAME_AHEAD = 90       # px in front of him the frame opens — he shoots forwards
+  FRAME_AIM = 7          # px per tick the frame moves under the stick
+  FRAME_EDGE = 40        # how near the edge of the screen its middle may go
 
   def framing?
     !!state.framing
@@ -35,6 +39,7 @@ class Game
 
   def reset_framing
     state.framing = false
+    state.frame_closing = false
     state.frame_w = FRAME_WIDE
   end
 
@@ -43,18 +48,49 @@ class Game
     inputs.keyboard.key_held.f || (state.touch_pressed || []).include?(:photo)
   end
 
+  # A press is the key going down, not the key being down: the press that opens
+  # the mode must not start closing the frame, or every way in would be the
+  # first second of a photograph.
   def update_framing
-    if shutter_held?
-      open_frame unless framing?
-      close_frame
-    elsif framing?
-      release_shutter
+    held = shutter_held?
+    pressed = held && !state.shutter_down
+    state.shutter_down = held
+
+    unless framing?
+      open_frame if pressed
+      return
     end
+
+    aim_frame
+    state.frame_closing = true if pressed
+    return unless state.frame_closing
+
+    held ? close_frame : release_shutter
   end
 
   def open_frame
     state.framing = true
+    state.frame_closing = false
     state.frame_w = FRAME_WIDE
+    state.frame_dx = state.direction == :left ? -FRAME_AHEAD : FRAME_AHEAD
+    state.frame_dy = 0
+  end
+
+  # The stick, while the mode is open. The frame is kept on the screen — you
+  # photograph what you can see — and he turns to face whatever it is on.
+  def aim_frame
+    dx = state.frame_dx
+    dy = state.frame_dy
+    dx += FRAME_AIM if will_right?
+    dx -= FRAME_AIM if will_left?
+    dy += FRAME_AIM if will_up?
+    dy -= FRAME_AIM if will_down?
+
+    reach = CAMERA_ANCHOR_X - FRAME_EDGE
+    state.frame_dx = dx.clamp(-reach, reach)
+    height = diver_height_on_screen
+    state.frame_dy = dy.clamp(FRAME_EDGE - height, SCREEN_HEIGHT - FRAME_EDGE - height)
+    state.direction = state.frame_dx < 0 ? :left : :right unless state.frame_dx.zero?
   end
 
   def close_frame
@@ -67,13 +103,25 @@ class Game
     reset_framing
   end
 
+  # How far up the screen he is, which is what the frame's room above and below
+  # him hangs on. Where the view has not found him yet — the tick he is put
+  # somewhere new — the frame is given the room it would have around the middle.
+  def diver_height_on_screen
+    height = state.camera_y ? state.depth_y - state.camera_y : -1
+    height.between?(0, SCREEN_HEIGHT) ? height : SCREEN_HEIGHT / 2
+  end
+
   # The shot first, *then* the viewfinder shuts. The other way round reset the
   # frame to its widest before take_photo ever looked at it, so every photograph
   # came out as the wide-open shot however carefully it had been composed — and
   # the composition worked perfectly right up to the moment it was used.
+  #
+  # The mode stays open afterwards, wide again and where he left it: the next
+  # picture is usually of the same animal.
   def release_shutter
     take_photo
-    reset_framing
+    state.frame_closing = false
+    state.frame_w = FRAME_WIDE
   end
 
   # Where the camera is pointed, in world coordinates. Ahead of him rather than
@@ -83,7 +131,9 @@ class Game
     w = state.frame_w || FRAME_WIDE
     h = w * FRAME_ASPECT
     ahead = state.direction == :left ? -FRAME_AHEAD : FRAME_AHEAD
-    { x: state.diver_global_x + ahead - w / 2, y: state.depth_y - h / 2, w: w, h: h }
+    dx = framing? ? state.frame_dx : ahead
+    dy = framing? ? state.frame_dy : 0
+    { x: state.diver_global_x + dx - w / 2, y: state.depth_y + dy - h / 2, w: w, h: h }
   end
 
   # Everything that could be *in* a picture, as bodies rather than points. Read

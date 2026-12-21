@@ -45,7 +45,7 @@ class Game
   # the camera as a print (render_shot_card) instead of queueing at the foot of
   # the screen behind "Rucksack voll" — one event, one place to look.
   def running_messages
-    [photo_message, pickup_message, fresh_message, sting_message,
+    [photo_message, framing_hint, pickup_message, fresh_message, sting_message,
      boat_block_message, assignment_message].compact
   end
 
@@ -344,6 +344,16 @@ class Game
 
     { text: assignment_mark(species, 1, quality) + text, slot: SLOT_PHOTO,
       color: photo_ink(species, quality) }
+  end
+
+  # What the keys do while the mode is open, because nothing else on the screen
+  # says that the stick has changed hands.
+  FRAMING_HINT = "Pfeile: Rahmen  [ F ] halten: Foto  ESC: zurück"
+
+  def framing_hint
+    return nil unless framing?
+
+    { text: FRAMING_HINT, slot: SLOT_PICKUP, color: ENOUGH_INK }
   end
 
   ASSIGNMENT_MARK = "★  "

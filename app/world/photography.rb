@@ -37,6 +37,7 @@ class Game
   def update_camera
     if at_the_boat?
       cancel_framing if framing?
+      state.shutter_down = shutter_held?
       return develop_at_the_boat if inputs.keyboard.key_down.f || tapped?(:photo)
 
       return
@@ -159,10 +160,9 @@ class Game
     demote(quality)
   end
 
-  # Take the picture, if there is film, something to shoot, and the shot would
-  # actually be worth anything. Standing in front of the same fish must not be a
-  # way to burn the roll — a shot no better than one he already has costs
-  # nothing and does nothing.
+  # Take the picture, if there is film and something to shoot. Every picture
+  # costs a frame, whether or not it beats one he already has: a shutter that
+  # quietly refused was, from the outside, a key that did not register.
   # Whatever was inside the frame when you let go. The kraken is still the shot
   # that never lands — it reads as a subject and comes back empty, which is the
   # whole of the lure.
@@ -176,7 +176,6 @@ class Game
     species = report[:species]
     quality = frame_quality(report)
     flock = report[:flock]
-    return unless improves?(species.key, quality, flock)
 
     state.film_left -= 1
     store_shot(species.key, quality, flock)

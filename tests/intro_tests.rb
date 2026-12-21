@@ -241,7 +241,7 @@ class IntroTests
     assert.true! text.include?("[ F ]"), "it says which key"
     assert.true! text.include?("halten"), "that the shutter is held rather than tapped"
     assert.true! text.include?("Loslassen"), "and that letting go is the picture"
-    assert.true! text.include?("Sprinten"), "what spoils a shot"
+    assert.true! text.include?("Pfeile"), "that the arrows now move the frame"
     assert.true! text.include?("#{Game::FILM_MAX}"), "how much film there is"
     assert.true! text.include?("Boot"), "and where it gets developed"
   end

@@ -69,9 +69,9 @@ class Game
   # answers "is this one any good" — this only has to say that it is answering.
   def dive_hint_lines
     [
-      "[ F ] halten — der Rahmen zieht sich langsam zu",
-      "Loslassen ist die Aufnahme. Die Ecken sagen, was sie taugt",
-      "Groß im Bild, ganz drin, mittig — Sprinten verwackelt",
+      "[ F ] holt die Kamera hoch — die Pfeile führen den Rahmen",
+      "[ F ] halten zieht ihn zu, Loslassen ist die Aufnahme",
+      "Groß, ganz drin und mittig — die Ecken sagen, was es taugt",
       "Mehrere derselben Art im Bild: ein Schwarmbild, bringt mehr",
       "#{film_capacity} Aufnahmen. Entwickelt wird am Boot, sonst ist der Film weg",
     ]

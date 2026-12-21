@@ -573,6 +573,9 @@ class Game
     # Without this they steer the boat *and* swim the man standing in it, and he
     # slides off the stern at twice the speed she is making.
     return if state.aboard
+    # Composing, the stick is the frame's (see Game#aim_frame) and he hangs
+    # still: no swimming, and no sinking out from under his own picture.
+    return if framing?
 
     # Movement reads will_* (keyboard OR the touch joystick), so the two paths
     # are one from here down.
@@ -911,6 +914,7 @@ class Game
   def sprint_active?(sprint_key, moving)
     return false if game_paused?
     return false if on_land? # up here the space bar is a hop, not a sprint
+    return false if framing? # the stick is moving the frame, not him
 
     !!sprint_key && !!moving
   end
