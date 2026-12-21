@@ -31,8 +31,9 @@ class ShotProbeTests
     ["kelp_floor", "Kelpwald", 999, 0.3],
     ["reef_floor", "Riff", 999, 0.3],
     ["deep_floor", "Tiefsee", 999, 0.3],
-    ["boat", :boat, 0, 0.3],            # alongside, with the card over her
-    ["menu_hold", :menu, 0, 0.3, :hold], # the boat's screen, page by page
+    ["boat", :boat, 0, 0.3],            # alongside, with her tag over her
+    ["menu_deck", :menu, 0, 0.3, :deck], # aboard: the boat's screen, page by page
+    ["menu_hold", :menu, 0, 0.3, :hold],
     ["menu_book", :menu, 0, 0.3, :book],
     ["menu_photos", :menu, 0, 0.3, :photos],
     ["menu_jobs", :menu, 0, 0.3, :jobs],

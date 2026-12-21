@@ -85,9 +85,17 @@ def _clipped(canvas, tile, left, top):
 _fonts = {}
 
 
+# The engine sets a label of size_enum n in a line 22 + 2n px high, but the
+# letters in it are nine tenths of that: calcstringbox gives 9.9 px a character
+# at size 0, where the font at 22 px would give 11. Drawn at the line's height
+# every text came out a tenth too wide, and things that fit looked as if they
+# did not.
+INK = 0.9
+
+
 def font(px):
     if px not in _fonts:
-        _fonts[px] = ImageFont.truetype("font.ttf", px)
+        _fonts[px] = ImageFont.truetype("font.ttf", px * INK)
     return _fonts[px]
 
 
@@ -99,6 +107,7 @@ def paint_label(canvas, f):
     width = draw.textlength(text, font=face)
     x = num(f, "x", 0) - {0: 0, 1: width / 2, 2: width}[int(num(f, "alignment_enum", 0))]
     y = H - num(f, "y", 0) - {0: px, 1: px / 2, 2: 0}[int(num(f, "vertical_alignment_enum", 2))]
+    y += px * (1 - INK) / 2  # the letters sit in the middle of their line
     fill = tuple(int(num(f, c, 0)) for c in "rgb") + (int(num(f, "a", 255)),)
     draw.text((x, y), text, font=face, fill=fill)
 
