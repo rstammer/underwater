@@ -31,6 +31,13 @@ class ShotProbeTests
     ["kelp_floor", "Kelpwald", 999, 0.3],
     ["reef_floor", "Riff", 999, 0.3],
     ["deep_floor", "Tiefsee", 999, 0.3],
+    ["boat", :boat, 0, 0.3],            # alongside, with the card over her
+    ["menu_hold", :menu, 0, 0.3, :hold], # the boat's screen, page by page
+    ["menu_book", :menu, 0, 0.3, :book],
+    ["menu_photos", :menu, 0, 0.3, :photos],
+    ["menu_jobs", :menu, 0, 0.3, :jobs],
+    ["menu_log", :menu, 0, 0.3, :log],
+    ["menu_kit", :menu, 0, 0.3, :kit],
     ["border", :border, 999, 0.3], # the east end of a sea that meets a different one
     ["aquarium", "Blauwasser", 40, 0.3], # one of everything with a body of its own
   ]
@@ -69,7 +76,7 @@ class ShotProbeTests
 
   def test_shots(args, assert)
     only = (args.gtk.read_file("logs/shot_only.txt") || "").strip
-    SCENES.each do |name, biome, metres, gone|
+    SCENES.each do |name, biome, metres, gone, page|
       next unless only.empty? || only.split(",").include?(name)
 
       game = Game.new
@@ -84,6 +91,16 @@ class ShotProbeTests
         sector = IslandWorld::SHOP_SECTOR
         island = IslandWorld.new(WorldGenerator.generate(sector), sector)
         x = IslandWorld.first_x_for(sector) + (biome == :island ? island.span / 2 : -260)
+      end
+      if biome == :boat || biome == :menu
+        x = game.boat_x + 40
+        # Something to show: a few animals in the book, a job, a little money.
+        %w[burgunder hornhering taschenkrebs sprotte kugelfisch].each do |key|
+          args.state.sighted[key] = true
+          args.state.album[key] = :gut
+        end
+        args.state.credits = 340
+        args.state.inventory = ["jewel"]
       end
       if biome == :border
         # The shallowest of them, so there is light to see it by.
@@ -102,6 +119,10 @@ class ShotProbeTests
       game.center_camera
       40.times { game.update_depth_and_camera } if biome == :island
       game.current_world
+      if biome == :menu
+        args.state.game_scene = "home_menu"
+        args.state.boat_page = page
+      end
       24.times do |i|
         stock_aquarium(args) if name == "aquarium" && i == 22
         args.outputs.sprites.clear
