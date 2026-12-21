@@ -177,4 +177,116 @@ class SharkTests
 
     assert.equal! args.state.dark_shark.turns.to_i, 0, "nothing in its way, nothing to count"
   end
+
+  # --- across the line between two seas ---------------------------------------------
+  #
+  # Its place is kept in the diver's own segment, and whether there is a shark
+  # at all was asked of that segment's sea. So crossing a boundary moved it a
+  # screen's width, and crossing into a sea without sharks removed it: a shark a
+  # second from biting was gone because he had swum over a line. The one animal
+  # that is dangerous could be escaped by swimming straight.
+
+  def flat_world(index, biome)
+    columns = WorldGenerator.columns
+    World.new(index: index, biome: biome, floor: Array.new(columns) { -2000 },
+              decorations: [], roof: Array.new(columns) { [] })
+  end
+
+  # Shark water to the west of the line, the sea named to the east of it. The
+  # diver hangs just short of the line and the shark is wherever it is put.
+  def at_the_line(args, east:, shark_x:, dir: 1)
+    game = build_game(args)
+    game.initialize_game(0)
+    args.state.island_sectors = []
+    args.state.world_cache = { 0 => flat_world(0, Biome::DEEP), 1 => flat_world(1, east) }
+    args.state.active_world_index = nil
+    args.state.game_scene = "area1"
+    args.state.diver_global_x = SCREEN_WIDTH - 10
+    args.state.depth_y = 100
+    game.current_world
+    args.state.dark_shark = { x: shark_x, y: 70, dir: dir }
+    game
+  end
+
+  def cross_the_line(game, args)
+    args.state.diver_global_x = SCREEN_WIDTH + 10
+    game.current_world
+  end
+
+  def shark_world_x(game, args)
+    game.world_index * SCREEN_WIDTH + args.state.dark_shark.x
+  end
+
+  def test_crossing_the_line_does_not_move_the_shark(args, assert)
+    game = at_the_line(args, east: Biome::DEEP, shark_x: 1000)
+    before = shark_world_x(game, args)
+
+    cross_the_line(game, args)
+
+    assert.equal! shark_world_x(game, args), before, "it is where it was; only he has moved"
+  end
+
+  def test_a_shark_on_his_heels_follows_him_out_of_its_own_water(args, assert)
+    game = at_the_line(args, east: Biome::SANDBANK, shark_x: 1000)
+    before = shark_world_x(game, args)
+
+    cross_the_line(game, args)
+
+    assert.false! game.current_world.biome.shark, "this sea has none of its own"
+    assert.true! game.shark_present?, "but that one is still coming"
+    assert.equal! shark_world_x(game, args), before
+  end
+
+  def test_and_it_can_still_bite_there(args, assert)
+    game = at_the_line(args, east: Biome::SANDBANK, shark_x: 1000)
+    cross_the_line(game, args)
+    args.state.dark_shark.x = args.state.diver_global_x - SCREEN_WIDTH - 20
+    args.state.dark_shark.y = 100 - 30
+
+    game.update_characters(0)
+
+    assert.equal! args.state.game_scene, "game_over"
+    assert.equal! args.state.death_cause, :eaten
+  end
+
+  # Once it has swum off in water that is not its own, it does not come round
+  # again: this sea still has no sharks.
+  def test_it_follows_once_and_does_not_settle(args, assert)
+    game = at_the_line(args, east: Biome::SANDBANK, shark_x: 1000)
+    cross_the_line(game, args)
+    args.state.dark_shark.x = SCREEN_WIDTH + 1 # off the far side
+
+    game.update_shark(0)
+
+    assert.false! game.shark_present?, "gone, and the bank is safe again"
+  end
+
+  def test_a_shark_far_behind_is_left_behind(args, assert)
+    game = at_the_line(args, east: Biome::SANDBANK, shark_x: 100)
+
+    cross_the_line(game, args)
+
+    assert.false! game.shark_present?, "a screen away is not a pursuit"
+  end
+
+  def test_no_shark_comes_out_of_water_that_had_none(args, assert)
+    game = at_the_line(args, east: Biome::SANDBANK, shark_x: 1000)
+    args.state.world_cache[0] = flat_world(0, Biome::KELP)
+    args.state.active_world_index = nil
+    game.current_world
+
+    cross_the_line(game, args)
+
+    assert.false! game.shark_present?
+  end
+
+  def test_coming_up_on_the_boat_somewhere_else_brings_no_shark(args, assert)
+    game = at_the_line(args, east: Biome::SANDBANK, shark_x: 1000)
+    args.state.world_cache[5] = flat_world(5, Biome::SANDBANK)
+
+    args.state.diver_global_x = 5 * SCREEN_WIDTH + 200 # not a swim: a jump
+    game.current_world
+
+    assert.false! game.shark_present?
+  end
 end

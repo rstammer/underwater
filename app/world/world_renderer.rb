@@ -84,9 +84,10 @@ class Game
   DECOR_SWAY = { "seaweed" => 3, "kelp" => 1.4, "sea_grass" => 4, "anemone" => 2 }.freeze
 
   # A shark only prowls in shark biomes, and never while the diver is up
-  # breathing at the surface.
+  # breathing at the surface — but one that was on his heels when he left its
+  # water is still on them (carry_the_shark).
   def shark_present?
-    !at_open_surface? && current_world.biome.shark
+    !at_open_surface? && (current_world.biome.shark || !!state.shark_follows)
   end
 
   # At the surface you only see the water surface and the sky — the fish below

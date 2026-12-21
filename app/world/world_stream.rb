@@ -10,6 +10,7 @@ class Game
   def current_world
     idx = world_index
     if state.active_world_index != idx
+      carry_the_shark(state.active_world_index, idx) # before the old sea is forgotten
       state.active_world_index = idx
       state.active_world = world_at(idx)
       spawn_fauna(state.active_world)
