@@ -109,7 +109,7 @@ class Game
   # are the point, money is the consequence.
   def darkroom_verdict
     new_ones = darkroom_discoveries
-    return "Nichts Neues auf dem Film — aber die Bilder sind besser als die alten." if new_ones.zero?
+    return "Nichts Neues auf der Karte — aber die Bilder sind besser als die alten." if new_ones.zero?
     return "Eine neue Art im Artenbuch." if new_ones == 1
 
     "#{new_ones} neue Arten im Artenbuch."
@@ -157,7 +157,7 @@ class Game
     top = grid.h - DARKROOM_MARGIN
     outputs.sprites << { x: DARKROOM_MARGIN, y: top - 4, w: grid.w - DARKROOM_MARGIN * 2, h: 4,
                          r: MENU_ACCENT[0], g: MENU_ACCENT[1], b: MENU_ACCENT[2], path: :solid }
-    outputs.labels << { x: darkroom_left, y: top - 26, text: "Dunkelkammer", size_enum: 6,
+    outputs.labels << { x: darkroom_left, y: top - 26, text: "Ausbeute", size_enum: 6,
                         vertical_alignment_enum: 2, r: 255, g: 244, b: 205 }
     outputs.labels << { x: darkroom_left, y: top - 66, text: darkroom_verdict, size_enum: 2,
                         vertical_alignment_enum: 2,

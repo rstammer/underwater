@@ -89,7 +89,7 @@ class Game
     "sagt noch niemandem was. Kommt aber noch.",
     "",
     "Bin im Urlaub hier und hüte den Späti. Späti heisst",
-    "Späti, weil immer einer aufhat. Film, Luft, Anzüge.",
+    "Späti, weil immer einer aufhat. Speicher, Luft, Anzüge.",
     "",
     "Deine Ausrüstung ist das, was dich begrenzt: wie viele Bilder",
     "du machen kannst, wie lange du unten bleibst, wie tief du",

@@ -40,10 +40,10 @@ class Game
   # about their kit by what it is called. They are also the only place in the
   # game allowed to be silly.
   GEAR = [
-    { key: :film, name: "Filmrolle", steps: FILM_STEPS, prices: [nil, 150, 420],
+    { key: :film, name: "Speicherkarte", steps: FILM_STEPS, prices: [nil, 150, 420],
       unit: "Aufnahmen",
-      titles: ["Zwölfer-Rolle", "Zwanziger-Rolle", "Dreißiger-Grossbild"],
-      blurb: "Mehr Bilder pro Tauchgang. Nichts ärgert so wie ein leerer Film über einer neuen Art." },
+      titles: ["Zwölfer-Karte", "Zwanziger-Karte", "Dreißiger-Monsterkarte"],
+      blurb: "Mehr Bilder pro Tauchgang. Nichts ärgert so wie eine volle Karte über einer neuen Art." },
     { key: :air, name: "Sauerstoffflasche", steps: AIR_STEPS, prices: [nil, 220, 560],
       unit: "Luft",
       titles: ["Rostige Pressluftpulle", "Solide Doppelflasche", "Tiefsee-Zwilling XL"],

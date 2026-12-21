@@ -87,7 +87,7 @@ class Islander
         # has to deal with the answer being yes.
         asks: { "schattenhai" => "Sag mal, hast du schon mal einen echten Schattenhai fotografiert?" },
         documented: { "schattenhai" => [
-          "Du hast einen Schattenhai auf Film. Einen echten. Ich sag's keinem.",
+          "Du hast einen Schattenhai fotografiert. Einen echten. Ich sag's keinem.",
           "Wie nah warst du dran? Nein. Sag's nicht. Ich will's nicht wissen.",
         ] }),
 

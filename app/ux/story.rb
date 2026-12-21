@@ -38,7 +38,7 @@ class Game
       "und sie steht im Artenbuch. Mehrere Tiere derselben Art auf",
       "einem Bild zahlen die Magazine extra.",
       "",
-      "Entwickelt wird an Bord — ein entwickeltes Foto ist dein Geld.",
+      "Abgeladen wird an Bord — erst dort ist ein Foto dein Geld.",
       "Was du sonst vom Grund holst, verkaufst du vom Boot aus online.",
       "",
       "Achtung: Dein Anzug hält hundert Meter aus, die Luft ein paar",
@@ -73,7 +73,7 @@ class Game
       "[ F ] halten zieht ihn zu, Loslassen ist die Aufnahme",
       "Groß, ganz drin und mittig — die Ecken sagen, was es taugt",
       "Mehrere derselben Art im Bild: ein Schwarmbild, bringt mehr",
-      "#{film_capacity} Aufnahmen. Entwickelt wird am Boot, sonst ist der Film weg",
+      "Platz für #{film_capacity} Fotos. Abladen am Boot, sonst sind sie weg",
     ]
   end
 

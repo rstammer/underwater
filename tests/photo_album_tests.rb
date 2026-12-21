@@ -260,7 +260,7 @@ class PhotoAlbumTests
     game.home_menu_tick
     text = args.outputs.labels.flatten.map { |label| label[:text] }.join("  ")
 
-    assert.true! text.include?("entwickel"), "it points at the darkroom (#{text[0, 80]})"
+    assert.true! text.include?("abladen"), "it points at the boat (#{text[0, 80]})"
   end
 
   def test_the_pictures_stay_inside_the_page_and_off_each_other(args, assert)

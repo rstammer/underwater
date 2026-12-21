@@ -309,9 +309,9 @@ class Game
   # window because the boat screen shows it too, on its way past.
   def assignment_state_line(job = todays_assignment)
     return ["Abgegeben. #{job.fee} Cr sind drauf.", ASSIGNMENT_DONE_INK] if assignment_paid?
-    return ["Im Kasten — entwickeln, dann zahlt das Magazin.", ASSIGNMENT_READY_INK] if assignment_done?(job)
+    return ["Im Kasten — abladen, dann zahlt das Magazin.", ASSIGNMENT_READY_INK] if assignment_done?(job)
 
-    ["Noch nicht auf dem Film.", MENU_DIM_INK]
+    ["Noch nicht im Kasten.", MENU_DIM_INK]
   end
 
   JOBS_ROW_H = 44

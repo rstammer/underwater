@@ -317,7 +317,7 @@ class PhotoModeTests
 
     assert.false! game.framing?, "there is nothing he could do in there"
     assert.true! args.outputs.sounds.flatten.include?(Game::NO_SOUND), "a sound"
-    assert.true! game.photo_message[:text].include?("Kein Film"), "and the reason"
+    assert.true! game.photo_message[:text].include?("Speicher voll"), "and the reason"
   end
 
   def test_the_no_goes_away_again(args, assert)

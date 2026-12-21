@@ -217,7 +217,7 @@ class IntroTests
 
     assert.true! text.include?("Kamera"), "it names the camera"
     assert.true! text.include?("Artenbuch"), "and what it fills"
-    assert.true! text.include?("Entwickelt"), "that film has to be developed"
+    assert.true! text.include?("Abgeladen"), "that the pictures have to be brought aboard"
     assert.true! text.include?("Geld"), "and that this is what pays"
   end
 

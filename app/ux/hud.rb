@@ -84,7 +84,7 @@ class Game
     return nil if at_the_boat? || state.on_land || state.aboard
     return nil unless assignment_landed_recently?
 
-    { text: "Auftrag im Kasten — am Boot entwickeln", slot: SLOT_NOTE,
+    { text: "Auftrag im Kasten — am Boot abladen", slot: SLOT_NOTE,
       color: ASSIGNMENT_DONE_INK }
   end
 
@@ -269,7 +269,7 @@ class Game
   # frames make wide cells, thirty make sprocket holes, and the strip is the same
   # length either way.
   def render_film_gauge
-    outputs.labels << { x: GAUGE_X, y: film_label_y, text: "Film", size_enum: 0,
+    outputs.labels << { x: GAUGE_X, y: film_label_y, text: "Speicher", size_enum: 0,
                         vertical_alignment_enum: 2, # top-pinned: y is the top of
                         # the word, so it grows down into the gap and not up into
                         # the gauge above it
@@ -358,7 +358,7 @@ class Game
     return frame_message if framing?
     # "No": he asked for the camera and there is no room for a picture.
     if camera_refused?
-      return { text: "Kein Film mehr — am Boot entwickeln", slot: SLOT_PHOTO, color: NO_INK }
+      return { text: "Speicher voll — am Boot abladen", slot: SLOT_PHOTO, color: NO_INK }
     end
 
     subject = photo_subject
@@ -372,7 +372,7 @@ class Game
     quality = photo_quality(subject[:distance], species)
     text =
       if state.film_left.zero?
-        "Kein Film mehr — am Boot entwickeln"
+        "Speicher voll — am Boot abladen"
       elsif !improves?(species.key, quality)
         # Nothing to gain here, so it says nothing about it: the name alone, in
         # the colour that means "you have this". Being told off for swimming past
@@ -604,7 +604,7 @@ class Game
     note = fresh_note
     return nil unless note && note[:fresh]
 
-    { text: "Etwas Neues! Am Boot entwickeln", slot: SLOT_NEW, color: NEW_INK }
+    { text: "Etwas Neues! Am Boot abladen", slot: SLOT_NEW, color: NEW_INK }
   end
 
   def fresh_note

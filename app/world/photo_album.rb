@@ -57,7 +57,7 @@ class Game
     return nil unless note
     return nil if Kernel.tick_count - note[:at] > ALBUM_NOTE_TICKS
 
-    text = note[:count] == 1 ? "1 Foto ins Album geklebt" : "#{note[:count]} Fotos ins Album geklebt"
+    text = note[:count] == 1 ? "1 Foto ins Album gelegt" : "#{note[:count]} Fotos ins Album gelegt"
     { text: text, slot: SLOT_NEW, color: NEW_INK, icon: :book }
   end
 
@@ -158,7 +158,7 @@ class Game
 
   def render_empty_album
     outputs.labels << { x: (menu_left + menu_right) / 2, y: body_top - 136,
-                        text: "Noch keine Fotos. Film am Boot entwickeln, dann kleben sie hier.",
+                        text: "Noch keine Fotos. Am Boot abladen, dann liegen sie hier.",
                         size_enum: 1, alignment_enum: 1, vertical_alignment_enum: 2,
                         r: MENU_DIM_INK[0], g: MENU_DIM_INK[1], b: MENU_DIM_INK[2] }
   end

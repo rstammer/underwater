@@ -48,13 +48,19 @@ class Game
     update_framing
   end
 
+  # How many of the camera's places are taken — pictures of nothing included,
+  # which fill it as surely as the good ones.
+  def camera_used
+    film_capacity - state.film_left
+  end
+
   BOAT_UNLOAD_TICKS = 90 # a second and a half beside her, and the pictures go aboard
 
   # Staying beside the boat is enough: the pictures go aboard by themselves and
   # the camera has room again. F does the same at once. Coming back with a full
   # camera and not knowing a key had to be pressed left it full.
   def unload_at_the_boat
-    return state.boat_stay = 0 if (state.film_photos || []).empty? && state.film_roll.empty?
+    return state.boat_stay = 0 if camera_used.zero?
 
     state.boat_stay = (state.boat_stay || 0) + 1
     return unless state.boat_stay >= BOAT_UNLOAD_TICKS

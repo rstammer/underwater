@@ -28,7 +28,7 @@ class Game
   KRAKEN_GRAB = 64        # px: this close and it takes you (only if you corner it)
   KRAKEN_FLOOR_MARGIN = 40 # it hovers this far off the sand, never inside it
   KRAKEN_FAIL_NOTES = [
-    "Nichts auf dem Film …",
+    "Nichts auf dem Bild …",
     "Zu dunkel — nur Schatten.",
     "Der Sucher blieb leer.",
     "Weg. War da überhaupt etwas?",
