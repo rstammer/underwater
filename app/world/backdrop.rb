@@ -119,6 +119,7 @@ class Game
 
   def backdrop_silhouette(sector, rank, index)
     wider, taller, shift, colour, alpha = rank
+    colour = shaded(colour) # the far wood has the hour on it like everything else
     isle = backdrop_island(sector)
     centre = IslandWorld.centre_x(sector)
     base = WATERLINE_Y - state.camera_y

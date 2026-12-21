@@ -529,6 +529,125 @@ def rock
   save("rock", px, ROCK_W, ROCK_H)
 end
 
+# --- the face of the rock ------------------------------------------------------------------
+#
+# Laid over any flat piece of ground, whatever colour it is: darker patches,
+# strata that break and step, cracks, and a few lit pebbles. Black and white at
+# part strength, so it shades the colour under it and does not replace it.
+# Closes on itself both ways.
+FACE_W = 640
+FACE_H = 360
+
+def noise2(x, y, cells_x, cells_y, seed)
+  px = (x % FACE_W) * cells_x / FACE_W.to_f
+  py = (y % FACE_H) * cells_y / FACE_H.to_f
+  ix = px.floor
+  iy = py.floor
+  fx = px - ix
+  fy = py - iy
+  fx = fx * fx * (3 - 2 * fx)
+  fy = fy * fy * (3 - 2 * fy)
+  corner = ->(dx, dy) { roll(seed, (ix + dx) % cells_x, (iy + dy) % cells_y) }
+  top = corner.call(0, 0) + (corner.call(1, 0) - corner.call(0, 0)) * fx
+  bottom = corner.call(0, 1) + (corner.call(1, 1) - corner.call(0, 1)) * fx
+  top + (bottom - top) * fy
+end
+
+def face
+  px = canvas(FACE_W, FACE_H)
+  dark = ->(x, y, a) { px[(y % FACE_H) * FACE_W + (x % FACE_W)] = [0, 0, 0, a] }
+  light = ->(x, y, a) { px[(y % FACE_H) * FACE_W + (x % FACE_W)] = [255, 255, 255, a] }
+  # Patches: where the rock is a shade darker, and where a shade lighter.
+  FACE_H.times do |y|
+    FACE_W.times do |x|
+      n = noise2(x, y, 9, 6, 121) * 0.65 + noise2(x, y, 23, 15, 122) * 0.35
+      dark.call(x, y, 34) if dither?(((n - 0.55) / 0.3).clamp(0.0, 0.85), x, y)
+      light.call(x, y, 26) if dither?(((0.34 - n) / 0.3).clamp(0.0, 0.7), x, y)
+    end
+  end
+  # Strata: long lines that hold a level, then step.
+  level = 0
+  (0...FACE_H).step(26) do |band|
+    y = band + 8
+    x = 0
+    while x < FACE_W
+      run = 18 + (roll(123, band, x) * 60).floor
+      gap = roll(124, band, x) > 0.72 ? 6 + (roll(125, band, x) * 14).floor : 0
+      level = (level + (roll(126, band, x) * 3).floor - 1).clamp(-3, 3)
+      (0...run).each do |i|
+        dark.call(x + i, y + level, 62)
+        light.call(x + i, y + level + 1, 34)
+      end
+      x += run + gap
+    end
+  end
+  # Cracks: short, steep, and they wander.
+  70.times do |i|
+    x = (roll(127, i) * FACE_W).floor
+    y = (roll(128, i) * FACE_H).floor
+    (5 + (roll(129, i) * 16).floor).times do |k|
+      dark.call(x, y + k, 74)
+      x += (roll(130, i, k) * 3).floor - 1 if k.odd?
+    end
+  end
+  # Pebbles caught in it.
+  110.times do |i|
+    x = (roll(131, i) * FACE_W).floor
+    y = (roll(132, i) * FACE_H).floor
+    light.call(x, y, 70)
+    light.call(x + 1, y, 70)
+    dark.call(x, y + 1, 60)
+    dark.call(x + 1, y + 1, 60)
+  end
+  save("face", px, FACE_W, FACE_H)
+end
+
+# --- grass --------------------------------------------------------------------------------
+#
+# The top of an island that has earth on it: blades standing up past the edge,
+# a band of turf, and roots thinning out into the rock below.
+TURF_W = 640
+TURF_H = 14
+
+def turf
+  px = canvas(TURF_W, TURF_H)
+  TURF_W.times do |x|
+    blade = (roll(141, x) * 4).floor # how far this blade stands up
+    TURF_H.times do |y|
+      shade = if y < 4 then y >= 4 - blade ? (roll(142, x, y) > 0.5 ? 255 : 226) : nil
+              elsif y < 8 then roll(143, x / 2, y) > 0.8 ? 188 : 226
+              else dither?(1.0 - (y - 7) / 7.0, x, y) ? 176 : nil
+              end
+      px[y * TURF_W + x] = [shade, shade, shade, 255] if shade
+    end
+  end
+  save("turf", px, TURF_W, TURF_H)
+end
+
+# --- the sea from above ----------------------------------------------------------------------
+#
+# Looking down at the water you see the sky lying on it: short bright strokes,
+# crowded just under the horizon and thinning out towards you. White; the game
+# gives them the colour of the sky at the horizon.
+SWELL_W = 640
+SWELL_H = 120
+
+def swell
+  px = canvas(SWELL_W, SWELL_H)
+  SWELL_H.times do |y|
+    density = 0.5 * (1.0 - y / SWELL_H.to_f)**1.8 + 0.02
+    x = (roll(151, y) * 20).floor
+    while x < SWELL_W
+      length = 3 + (roll(152, x, y) * (4 + y / 6)).floor
+      if roll(153, x, y) < density
+        length.times { |i| px[y * SWELL_W + (x + i) % SWELL_W] = [255, 255, 255, y < 30 ? 255 : 200] }
+      end
+      x += length + 2 + (roll(154, x, y) * 9).floor
+    end
+  end
+  save("swell", px, SWELL_W, SWELL_H)
+end
+
 # --- the edge of the dark ------------------------------------------------------------------
 #
 # The dark used to stop at a staircase. This is laid over the stairs: clear in
@@ -576,5 +695,8 @@ seam
 ridges
 sand
 rock
+face
+turf
+swell
 fog
 surface

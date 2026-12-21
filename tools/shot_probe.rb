@@ -9,15 +9,23 @@
 # sprite files. Not a test: it asserts nothing about the game.
 class ShotProbeTests
   SCENES = [
-    # name, biome (nil = wherever the boat is), depth in metres, minutes into the day
-    ["surface", nil, 0, nil],
-    ["shallow", "Sandbank", 8, nil],
-    ["reef", "Riff", 14, nil],
-    ["kelp", "Kelpwald", 16, nil],
-    ["mid", "Sandbank", 45, nil],
-    ["deep", "Tiefsee", 120, nil],
-    ["blue", "Blauwasser", 60, nil],
-    ["jelly", "Quallenfeld", 70, nil],
+    # name, biome (nil = wherever the boat is, :island = on the shop island,
+    # :coast = afloat beside it), depth in metres, how much of the day is gone
+    ["surface", nil, 0, 0.0],
+    ["noon", nil, 0, 0.42],
+    ["evening", nil, 0, 0.75],
+    ["night", nil, 0, 0.95],
+    ["island", :island, 0, 0.3],
+    ["coast", :coast, 0, 0.72],
+    ["shallow", "Sandbank", 8, 0.0],
+    ["reef", "Riff", 14, 0.3],
+    ["kelp", "Kelpwald", 30, 0.3],
+    ["mid", "Sandbank", 45, 0.0],
+    ["dusk_dive", "Riff", 20, 0.75],
+    ["night_dive", "Sandbank", 30, 0.95],
+    ["deep", "Tiefsee", 120, 0.3],
+    ["blue", "Blauwasser", 60, 0.3],
+    ["jelly", "Quallenfeld", 70, 0.3],
   ]
 
   def dump(args, name)
@@ -41,21 +49,30 @@ class ShotProbeTests
 
   def test_shots(args, assert)
     only = (args.gtk.read_file("logs/shot_only.txt") || "").strip
-    SCENES.each do |name, biome, metres, _minutes|
+    SCENES.each do |name, biome, metres, gone|
       next unless only.empty? || only.split(",").include?(name)
 
       game = Game.new
       game.args = args
       game.initialize_game(0)
       args.state.game_scene = "area1"
-      sector = sector_of(game, biome)
+      args.state.energy = ENERGY_MAX * (1.0 - gone)
+      sector = biome.is_a?(String) ? sector_of(game, biome) : 0
       x = sector * SCREEN_WIDTH + SCREEN_WIDTH / 2
       x = args.state.diver_global_x if biome.nil?
+      if biome == :island || biome == :coast
+        sector = IslandWorld::SHOP_SECTOR
+        island = IslandWorld.new(WorldGenerator.generate(sector), sector)
+        x = IslandWorld.first_x_for(sector) + (biome == :island ? island.span / 2 : -260)
+      end
       args.state.diver_global_x = x
       floor = WorldGenerator.floor_y_at(x)
       wanted = WATERLINE_Y - metres * PIXELS_PER_METRE
       args.state.depth_y = [wanted, floor + 60].max unless metres.zero?
+      args.state.depth_y = WATERLINE_Y + 400 if biome == :island
+      game.clamp_depth
       game.center_camera
+      40.times { game.update_depth_and_camera } if biome == :island
       game.current_world
       24.times do
         args.outputs.sprites.clear

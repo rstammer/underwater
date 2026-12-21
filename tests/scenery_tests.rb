@@ -117,7 +117,7 @@ class SceneryTests
     named = Game::SKY_NAMES.map { |name| "sprites/scenery/sky_#{name}.png" }
     named += Game::CLOUDS.map { |cloud| "sprites/scenery/#{cloud[0]}.png" }
     named += Game::RIDGES.values.map { |kind| "sprites/scenery/ridge_#{kind}.png" }
-    named += %w[sun moon rays motes seam sand rock fog surface].map { |name| "sprites/scenery/#{name}.png" }
+    named += %w[sun moon rays motes seam sand rock face turf swell fog surface].map { |name| "sprites/scenery/#{name}.png" }
 
     named.uniq.each do |path|
       assert.true! !args.gtk.stat_file(path).nil?, "#{path} is missing — run tools/make_scenery_sprites.rb"
@@ -214,6 +214,78 @@ class SceneryTests
     assert.equal! strip[1][:source_x], 0
     assert.equal! strip[1][:x], strip[0][:x] + strip[0][:w], "and the two lie end to end"
     assert.equal! strip[0][:w] + strip[1][:w], 80
+  end
+
+  # --- the face of the rock ------------------------------------------------------------
+
+  def test_a_face_is_cut_at_its_place_in_the_world(args, assert)
+    game = diving(args)
+    args.state.camera_x = 0
+    args.state.camera_y = 0
+
+    left = game.face(100, 40, 60, 80)
+    right = game.face(160, 40, 60, 80)
+
+    assert.equal! left.length, 1
+    assert.equal! left[0][:source_x], 50
+    assert.equal! left[0][:source_y], 20
+    assert.equal! right[0][:source_x], left[0][:source_x] + left[0][:source_w], "the line carries across the join"
+  end
+
+  def test_a_face_does_not_move_on_the_rock_when_the_camera_does(args, assert)
+    game = diving(args)
+    args.state.camera_x = 0
+    args.state.camera_y = 0
+    before = game.face(100, 40, 60, 80)[0]
+
+    args.state.camera_x = 37
+    after = game.face(100, 40, 60, 80)[0]
+
+    assert.equal! after[:source_x], before[:source_x]
+    assert.equal! after[:x], before[:x] - 37
+  end
+
+  def test_only_the_part_of_a_face_on_the_screen_is_drawn(args, assert)
+    game = diving(args)
+    args.state.camera_x = 0
+    args.state.camera_y = 0
+
+    tall = game.face(100, -3000, 60, 6000)
+
+    assert.true! tall.length <= 3, "#{tall.length} pieces for six thousand px of rock"
+    assert.true! tall.map { |piece| piece[:h] }.reduce(0) { |a, b| a + b } <= SCREEN_HEIGHT + 8
+  end
+
+  def test_a_sliver_of_rock_gets_no_face(args, assert)
+    game = diving(args)
+
+    assert.equal! game.face(100, 40, Game::FACE_MIN - 1, 80), []
+  end
+
+  # A slope is a staircase of one-column slabs. Neighbours of about a height
+  # share one face; a real step starts a new one.
+  def test_neighbouring_slabs_of_a_height_share_a_face(args, assert)
+    game = diving(args)
+    args.state.camera_x = 0
+    args.state.camera_y = 0
+    stairs = [[0, 0, 9, 200, 255], [8, 0, 9, 208, 255], [16, 0, 9, 212, 255],
+              [24, 0, 9, 320, 255], [32, 0, 9, 324, 255]]
+
+    faces = game.rock_faces(stairs)
+
+    assert.equal! faces.length, 2, "two terraces, two faces"
+    assert.equal! faces[0][:w], 24
+    assert.equal! faces[0][:h], 200, "as high as the lowest of its columns"
+    assert.equal! faces[1][:x], 24
+  end
+
+  def test_the_sky_lies_on_the_water_only_from_the_air(args, assert)
+    game = build_game(args)
+    game.center_camera
+    assert.true! game.swell.length > 0, "afloat, looking across it"
+
+    under = diving(args)
+    assert.equal! under.swell, []
   end
 
   # --- the edge of the dark ------------------------------------------------------------

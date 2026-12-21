@@ -14,6 +14,11 @@ class Game
 
   GREEN = [96, 146, 74]       # the green cap on rock that stands well out of the water
   GREEN_CAP = 10              # how thick that band of grass is
+  TURF_CAP = 28               # the turf picture: blades, the band, roots thinning out
+  TURF_BLADES = 8             # ... of which this much stands up past the rock's edge
+  BEACH_LIP = [250, 234, 190] # the dry top of a beach, a shade lighter than its body
+  FLOOR_FACE = 150            # how strongly the face shows on the sea floor's cross-section,
+  SAND_FACE = 110             # ... and on a beach: sand has less to show than rock
   GREEN_MIN = 96             # rock must clear the water by this much to grow grass — bare wet
                              # rock at the waterline and the low skerries stay stone
   ISLAND_ROCK = [138, 122, 102] # sun-bleached stone — an island wears its own colour,
@@ -136,6 +141,7 @@ class Game
   def render_world
     outputs.sprites << world_water(current_world)
     outputs.sprites << sea_depth # the far ground, the light, the specks — behind everything
+    outputs.sprites << swell     # ... or, from the air, the sky lying on the water
     outputs.sprites << sky_fill
     # Distance, before anything near is drawn: the island has to occlude it.
     render_backdrop
@@ -309,6 +315,8 @@ class Game
       shade = (top.idiv(WorldGenerator::FLOOR_STEP) % 5 - 2) * 4 # strata, not stripes
       dim = light_at(top)
       tiles << sand({ x: x, y: y - FLOOR_FILL_DEPTH, w: w, h: FLOOR_FILL_DEPTH }, body, shade, dim)
+      tiles.concat(face((x + state.camera_x).round, top - FLOOR_FILL_DEPTH, w, FLOOR_FILL_DEPTH - SAND_CAP / 2,
+                        FLOOR_FACE))
       # The sunlit top of it: a bright lip, ripples and pebbles, thinning out
       # into the plain colour below.
       tiles.concat(grain("sand", x, y - SAND_CAP, w, SAND_CAP, lit(cap, shade, dim)))
@@ -354,14 +362,52 @@ class Game
     return [] unless world.roof
 
     tiles = []
+    bodies = []
     each_run(world.roof) do |slabs, first_col, width|
       next if slabs.nil? || slabs.empty?
-      next if behind_the_fog?(window, first_col * World::COLUMN_WIDTH + dx,
-                              width * World::COLUMN_WIDTH + 1)
 
-      slabs.each { |rock| roof_slab(tiles, world, rock, first_col, width, dx) }
+      # Behind the fog a slab is not drawn, but it is still counted for the
+      # faces: which slabs share one must not depend on where the fog stands,
+      # or a face would change its cut as he swims past it.
+      hidden = behind_the_fog?(window, first_col * World::COLUMN_WIDTH + dx,
+                               width * World::COLUMN_WIDTH + 1)
+      slabs.each { |rock| roof_slab(hidden ? nil : tiles, bodies, world, rock, first_col, width, dx) }
     end
-    tiles
+    tiles.concat(rock_faces(bodies, window))
+  end
+
+  FACE_STEP = 20 # px: slabs whose tops and bottoms differ by no more than this share a face
+
+  # The faces of the rock, laid on after its colours. A slope is a staircase of
+  # one-column slabs, and a face per column would be a sprite per column — so
+  # neighbours of about the same height are joined and get one face between
+  # them, as high as the lowest and as deep as the shallowest of them.
+  # bodies: [world x, bottom, width, top, strength], in the order the columns run.
+  def rock_faces(bodies, window = nil)
+    spans = []
+    open = []
+    bodies.each do |x, bottom, w, top, strength|
+      span = open.find do |s|
+        (s[:x] + s[:w] - x).abs <= 1 && s[:strength] == strength &&
+          (s[:top] - top).abs <= FACE_STEP && (s[:bottom] - bottom).abs <= FACE_STEP
+      end
+      if span
+        span[:w] = x + w - span[:x]
+        span[:top] = top if top < span[:top]
+        span[:bottom] = bottom if bottom > span[:bottom]
+      else
+        # Whatever lies to the left of this column and was not carried on is done.
+        done, open = open.partition { |s| s[:x] + s[:w] < x - 1 }
+        spans.concat(done)
+        open << { x: x, bottom: bottom, w: w, top: top, strength: strength }
+      end
+    end
+    spans.concat(open)
+    spans.flat_map do |s|
+      next [] if behind_the_fog?(window, s[:x] - state.camera_x, s[:w])
+
+      face(s[:x], s[:bottom], s[:w], s[:top] - s[:bottom], s[:strength])
+    end
   end
 
   # Where the sea stops you seeing rock. From in the water that is the waterline
@@ -379,7 +425,7 @@ class Game
 
   # One slab of a column run: its body, the lit rim under it, and grass on top if
   # it stands far enough out of the water.
-  def roof_slab(tiles, world, rock, first_col, width, dx)
+  def roof_slab(tiles, bodies, world, rock, first_col, width, dx)
     top = [rock[:crown], state.camera_y + SCREEN_HEIGHT].min
     bottom = [rock[:ceiling], state.camera_y].max
     bottom = surface_clip_y if !submerged_visible? && bottom < surface_clip_y
@@ -397,6 +443,9 @@ class Game
     shade = (rock[:ceiling].idiv(WorldGenerator::FLOOR_STEP) % 5 - 2) * 4
     dim = roof_light(top)
 
+    bodies << [(x + state.camera_x).round, bottom, w, top, rock[:sand] ? SAND_FACE : 255]
+    return unless tiles # behind the fog: counted, not drawn
+
     tiles << sand({ x: x, y: bottom - state.camera_y, w: w, h: top - bottom }, body, shade, dim)
     # The lit rim goes on the underside of the rock — but only when that
     # underside is the thing being looked at. Drawn at the slab's own ceiling
@@ -407,8 +456,14 @@ class Game
       tiles.concat(grain("rock", x, bottom - state.camera_y - ROCK_HANG, w, ROCK_LIP,
                          lit(world.biome.floor_colors[0], shade, dim)))
     end
-    tiles << sand({ x: x, y: rock[:crown] - state.camera_y - GREEN_CAP, w: w, h: GREEN_CAP },
-                  GREEN, shade, 1.0) if grassy # grass on top of the island
+    crown = rock[:crown] - state.camera_y
+    return unless island && top == rock[:crown] # the top of it is in the picture
+
+    if grassy # grass on top of the island, blades standing up past its edge
+      tiles.concat(grain("turf", x, crown - TURF_CAP + TURF_BLADES, w, TURF_CAP, lit(GREEN, shade, 1.0)))
+    elsif rock[:sand] # a beach: the same grain the sea floor has
+      tiles.concat(grain("sand", x, crown - SAND_CAP, w, SAND_CAP, lit(BEACH_LIP, shade, 1.0)))
+    end
   end
 
   # Air trapped under rock — the cave's own little sky, with the water surface

@@ -355,7 +355,7 @@ class Game
     wide = w.idiv(2)
     return [] if wide < 1
 
-    from = (x + state.camera_x).floor.idiv(2) % GRAIN_TILE
+    from = (x + state.camera_x).round.idiv(2) % GRAIN_TILE
     first = [wide, GRAIN_TILE - from].min
     strip = [{ x: x, y: y, w: first * 2, h: h, path: "#{SCENERY}#{name}.png",
                source_x: from, source_y: 0, source_w: first, source_h: h / 2,
@@ -365,6 +365,71 @@ class Game
     strip << { x: x + first * 2, y: y, w: (wide - first) * 2, h: h, path: "#{SCENERY}#{name}.png",
                source_x: 0, source_y: 0, source_w: wide - first, source_h: h / 2,
                r: color[0], g: color[1], b: color[2] }
+  end
+
+  FACE_W = 640
+  FACE_H = 360
+  FACE_MIN = 12 # px: narrower than this and a face is not worth a sprite
+
+  # The face of a piece of ground: patches, strata and cracks laid over its
+  # flat colour, cut from one picture at its own place in the world, so two
+  # slabs side by side carry the same line across the join. Given in world
+  # coordinates; only the part on the screen is drawn. Up to four pieces where
+  # the ground runs off the edge of the picture.
+  def face(world_x, world_bottom, w, h, alpha = 255)
+    return [] if w < FACE_MIN
+
+    low = [world_bottom, (state.camera_y.floor.idiv(2) - 1) * 2].max
+    high = [world_bottom + h, state.camera_y + SCREEN_HEIGHT + 2].min
+    rows = ((high - low) / 2.0).ceil
+    cols = w.idiv(2)
+    return [] if rows < 2 || cols < 2
+
+    pieces = []
+    col = 0
+    while col < cols
+      from_x = (world_x.idiv(2) + col) % FACE_W
+      wide = [cols - col, FACE_W - from_x].min
+      row = 0
+      while row < rows
+        from_y = (low.idiv(2) + row) % FACE_H
+        tall = [rows - row, FACE_H - from_y].min
+        pieces << { x: world_x + col * 2 - state.camera_x, y: low + row * 2 - state.camera_y,
+                    w: wide * 2, h: tall * 2, path: "#{SCENERY}face.png", a: alpha,
+                    source_x: from_x, source_y: from_y, source_w: wide, source_h: tall }
+        row += tall
+      end
+      col += wide
+    end
+    pieces
+  end
+
+  # --- the sea from above ----------------------------------------------------------------
+
+  SWELL_TILE = 1280
+  SWELL_TALL = 240
+  # The colour of each sky where it meets the sea: that is what lies on the water.
+  SKY_ON_WATER = [[255, 226, 186], [214, 240, 250], [206, 238, 252],
+             [240, 236, 214], [255, 190, 110], [70, 106, 150]].freeze
+  SWELL_POWER = [150, 96, 84, 110, 190, 120].freeze
+
+  # From the air the water is a mirror: strokes of the horizon's colour, crowded
+  # under the horizon and thinning towards the bottom of the screen, sliding
+  # along. Only up here — under water there is no sky on it.
+  def swell
+    return [] if submerged_visible?
+
+    top = WATERLINE_Y - state.camera_y
+    return [] if top <= 0
+
+    phase, fade = sky_blend
+    power = SWELL_POWER[phase] + ((SWELL_POWER[phase + 1] || SWELL_POWER[phase]) - SWELL_POWER[phase]) * fade
+    ink = by_the_hour(SKY_ON_WATER)
+    left = -((state.camera_x * 0.9 + Kernel.tick_count * 0.12) % SWELL_TILE)
+    (0..1).map do |i|
+      { x: left + i * SWELL_TILE, y: top - SWELL_TALL - 6, w: SWELL_TILE, h: SWELL_TALL,
+        path: "#{SCENERY}swell.png", a: power, r: ink[0], g: ink[1], b: ink[2] }
+    end
   end
 
   # A terrace colour as sand() would tint it: strata shade, depth, hour.
