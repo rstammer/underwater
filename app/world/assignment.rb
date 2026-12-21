@@ -114,7 +114,7 @@ class Game
     sharp = known[(rng.float * known.length).to_i]
     if sharp
       jobs << Assignment.new(kind: :perfect, species_key: sharp.key,
-                             fee: cap(ASSIGNMENT_BASE + 20 + sharp.fee * 3 / 2))
+                             fee: cap(ASSIGNMENT_BASE + 20 + (sharp.fee * 3).idiv(2)))
     end
     jobs << Assignment.new(kind: :big, fee: cap(ASSIGNMENT_BASE + 50)) if known.any? { |s| s.size_cm >= BIG_CM }
     jobs << Assignment.new(kind: :small, fee: cap(ASSIGNMENT_BASE + 25)) if known.any? { |s| tiny?(s) }
