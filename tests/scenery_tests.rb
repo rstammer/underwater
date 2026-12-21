@@ -322,9 +322,52 @@ class SceneryTests
     end
   end
 
+  # The edge of the dark is water, and water does not hold still: the picture
+  # is a sheet of frames in which waves run round the rim, and the edge walks
+  # through them. One sprite, as before — it only changes which piece it shows.
+  def test_the_edge_of_the_dark_moves(args, assert)
+    game = diving(args)
+    args.state.player_x = 640
+    args.state.player_y = 360
+
+    now = game.fog_edge(300, [0, 0, 0], 0)
+    later = game.fog_edge(300, [0, 0, 0], Game::FOG_FRAME_TICKS)
+
+    assert.false! [now[:tile_x], now[:tile_y]] == [later[:tile_x], later[:tile_y]],
+                  "a frame on, it shows another piece of the sheet"
+    assert.equal! [now[:x], now[:y], now[:w], now[:h]], [later[:x], later[:y], later[:w], later[:h]],
+                  "and lies where it lay: the steps it covers have not moved"
+  end
+
+  def test_the_edge_holds_a_frame_for_a_while_and_comes_round(args, assert)
+    game = diving(args)
+
+    assert.equal! game.fog_frame(0), game.fog_frame(Game::FOG_FRAME_TICKS - 1), "held, not flickered"
+    assert.equal! game.fog_frame(Game::FOG_FRAMES * Game::FOG_FRAME_TICKS), game.fog_frame(0), "and round again"
+    seen = (0...Game::FOG_FRAMES).map { |i| game.fog_frame(i * Game::FOG_FRAME_TICKS) }
+    assert.equal! seen.uniq.length, Game::FOG_FRAMES, "every frame once on the way"
+  end
+
+  def test_every_frame_of_the_edge_is_on_the_sheet(args, assert)
+    game = diving(args)
+    args.state.player_x = 640
+    args.state.player_y = 360
+    sheet_w = Game::FOG_COLS * Game::FOG_TILE
+    sheet_h = Game::FOG_ROWS * Game::FOG_TILE
+
+    assert.equal! Game::FOG_COLS * Game::FOG_ROWS, Game::FOG_FRAMES
+    Game::FOG_FRAMES.times do |i|
+      edge = game.fog_edge(300, [0, 0, 0], i * Game::FOG_FRAME_TICKS)
+      assert.true! edge[:tile_x] >= 0 && edge[:tile_x] + edge[:tile_w] <= sheet_w, "frame #{i} leaves the sheet sideways"
+      assert.true! edge[:tile_y] >= 0 && edge[:tile_y] + edge[:tile_h] <= sheet_h, "frame #{i} leaves it downwards"
+      assert.equal! edge[:tile_w], Game::FOG_TILE
+    end
+  end
+
   def test_the_soft_edge_is_what_was_cut_for_the_picture(args, assert)
-    # tools/make_scenery_sprites.rb makes fog.png solid from 0.72 of its
-    # half-width. The test above leans on that number.
+    # tools/make_scenery_sprites.rb makes every frame of fog.png solid from
+    # 0.72 of its half-width, and refuses to write one that is not. The test
+    # above leans on that number.
     game = diving(args)
     assert.true! game.fog_pad(300) > game.fog_pad(120), "a wide view gets a wide edge"
   end

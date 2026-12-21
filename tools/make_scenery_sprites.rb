@@ -689,19 +689,54 @@ end
 #
 # The dark used to stop at a staircase. This is laid over the stairs: clear in
 # the middle, thickening through a dither, solid before the steps begin.
+#
+# And it does not hold still, because it is water. The sheet is a loop of
+# frames in which waves run round the rim: a slow three-lobed one going one
+# way, a five-lobed one going the other at twice the pace, and a long two-lobed
+# swell under both. Where they meet the edge bulges and where they part it
+# draws in, so the hole breathes unevenly rather than turning like a wheel.
+# Every wave goes round a whole number of times in the loop, which is what
+# lets the last frame hand over to the first.
+#
+# The game leans on two numbers here (Game#fog_edge, and the test beside it):
+# every frame is solid from FOG_SOLID of its half-width outward, and FOG_COLS x
+# FOG_ROWS frames of FOG px make the sheet.
 FOG = 256
+FOG_COLS = 6
+FOG_ROWS = 4
+FOG_CLEAR = 0.5    # where the dither begins, when the water is still
+FOG_WAVE = 0.03    # how far the waves carry that, either way
+FOG_RAMP = 0.19    # clear to solid
+FOG_SOLID = 0.72
+
+def fog_wave(theta, phase)
+  (0.55 * Math.sin(3 * theta + phase) +
+   0.30 * Math.sin(5 * theta - 2 * phase + 1.1) +
+   0.25 * Math.sin(2 * theta + phase + 2.4)) / 1.1
+end
 
 def fog
-  px = canvas(FOG, FOG)
+  frames = FOG_COLS * FOG_ROWS
+  sheet_w = FOG * FOG_COLS
+  px = canvas(sheet_w, FOG * FOG_ROWS)
   mid = (FOG - 1) / 2.0
-  FOG.times do |y|
-    FOG.times do |x|
-      d = Math.sqrt((x - mid)**2 + (y - mid)**2) / (FOG / 2.0)
-      cover = ((d - 0.5) / 0.22).clamp(0.0, 1.0)
-      px[y * FOG + x] = [255, 255, 255, 255] if cover >= 1.0 || dither?(cover**1.4, x, y)
+  frames.times do |frame|
+    phase = Math::PI * 2 * frame / frames
+    left = (frame % FOG_COLS) * FOG
+    top = (frame / FOG_COLS) * FOG
+    FOG.times do |y|
+      FOG.times do |x|
+        d = Math.sqrt((x - mid)**2 + (y - mid)**2) / (FOG / 2.0)
+        start = FOG_CLEAR + FOG_WAVE * fog_wave(Math.atan2(y - mid, x - mid), phase)
+        cover = ((d - start) / FOG_RAMP).clamp(0.0, 1.0)
+        on = cover >= 1.0 || dither?(cover**1.4, x, y)
+        raise "fog frame #{frame} is not solid at #{x},#{y} (#{d.round(3)})" if d >= FOG_SOLID && !on
+
+        px[(top + y) * sheet_w + left + x] = [255, 255, 255, 255] if on
+      end
     end
   end
-  save("fog", px, FOG, FOG)
+  save("fog", px, sheet_w, FOG * FOG_ROWS)
 end
 
 # --- where the sea meets the air ---------------------------------------------------------------

@@ -513,12 +513,31 @@ class Game
   #
   # The blocks are decided by their bottom-left corners, so the hole they leave
   # sits half a cell up and to the right of the diver; the edge is centred on
-  # the hole, not on him. The picture is solid from 0.72 of its half-width,
-  # which is inside the innermost step for any radius the game has.
-  def fog_edge(radius, color)
+  # the hole, not on him. Every frame of the picture is solid from 0.72 of its
+  # half-width, which is inside the innermost step for any radius the game has.
+  #
+  # It moves: the picture is a sheet of frames with waves running round the
+  # rim (tools/make_scenery_sprites.rb), and this shows one after another. The
+  # sprite stays where it is and the size it is — only the piece of the sheet
+  # changes, so the dark laps at the edge of what he can see without costing a
+  # single primitive more.
+  FOG_TILE = 256
+  FOG_COLS = 6
+  FOG_ROWS = 4
+  FOG_FRAMES = FOG_COLS * FOG_ROWS
+  FOG_FRAME_TICKS = 10 # six frames a second: a slow swell, and four seconds round
+
+  def fog_frame(tick = Kernel.tick_count)
+    tick.idiv(FOG_FRAME_TICKS) % FOG_FRAMES
+  end
+
+  def fog_edge(radius, color, tick = Kernel.tick_count)
     half = radius + fog_pad(radius) + FogOfWar::CELL * 0.8
     middle = FogOfWar::CELL / 2
+    frame = fog_frame(tick)
     { x: state.player_x + middle - half, y: state.player_y + middle - half, w: half * 2, h: half * 2,
-      path: "#{SCENERY}fog.png", r: color[0], g: color[1], b: color[2] }
+      path: "#{SCENERY}fog.png", r: color[0], g: color[1], b: color[2],
+      tile_x: (frame % FOG_COLS) * FOG_TILE, tile_y: frame.idiv(FOG_COLS) * FOG_TILE,
+      tile_w: FOG_TILE, tile_h: FOG_TILE }
   end
 end
