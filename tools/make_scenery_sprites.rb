@@ -262,6 +262,39 @@ def motes
   save("motes", px, MOTES_W, MOTES_H)
 end
 
+# --- where two seas meet -----------------------------------------------------------------
+#
+# Drift hanging in the water along the line between two seas: specks drawn out
+# upwards, thick down the middle and thinning to nothing at the sides, over a
+# faint haze. It is what there is to *see* where the water changes. Closes on
+# itself top to bottom, because the game slides it upwards for ever.
+CURTAIN_W = 128
+CURTAIN_H = 256
+
+def curtain
+  px = canvas(CURTAIN_W, CURTAIN_H)
+  mid = (CURTAIN_W - 1) / 2.0
+  CURTAIN_H.times do |y|
+    CURTAIN_W.times do |x|
+      near = 1.0 - (x - mid).abs / mid
+      px[y * CURTAIN_W + x] = [255, 255, 255, 46] if dither?(0.34 * near * near, x, y)
+    end
+  end
+  620.times do |i|
+    # Two rolls added: most of them near the middle, few at the edges.
+    x = ((roll(71, i) + roll(72, i)) / 2.0 * CURTAIN_W).floor
+    y = (roll(73, i) * CURTAIN_H).floor
+    near = 1.0 - (x - mid).abs / mid
+    bright = roll(74, i)
+    alpha = (70 + 170 * bright * near).round
+    long = bright > 0.8 ? 4 : bright > 0.45 ? 2 : 1
+    long.times do |step|
+      px[((y + step) % CURTAIN_H) * CURTAIN_W + x] = [255, 255, 255, (alpha * (1.0 - step * 0.2)).round]
+    end
+  end
+  save("curtain", px, CURTAIN_W, CURTAIN_H)
+end
+
 # --- where two depths of water meet ----------------------------------------------
 #
 # The sea is drawn in flat bands. This is the seam between two of them: the
@@ -764,6 +797,7 @@ clouds
 rays
 motes
 seam
+curtain
 ridges
 sand
 rock

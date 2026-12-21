@@ -127,7 +127,7 @@ class Game
     return nil if at_open_surface?
     return nil if state.aboard
 
-    radius = fog_radius(current_world.biome)
+    radius = sight_radius
     reach = radius + fog_pad(radius) + FogOfWar::CELL
     [state.player_x - reach, state.player_x + reach]
   end

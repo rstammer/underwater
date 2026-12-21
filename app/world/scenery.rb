@@ -156,17 +156,73 @@ class Game
   # --- the water itself -------------------------------------------------------------
 
   SEA_EASE = 0.04 # how much of the way to a new sea's colours is covered per tick
+  SEA_BAND = 480  # px either side of the line between two seas where they mix
 
-  # The colours of the water he is in, top and bottom. They belong to the biome,
-  # but they are *eased* towards it: swimming from the sandbank into the kelp
-  # the sea turns green over a few seconds, where it used to switch.
+  # The water round him is not one sea's right up to a line and another's past
+  # it. Within a band either side of the line it is a mixture: the sea he is
+  # in, the one he is nearest, and how much of that one there is — nothing in
+  # the middle of a segment, a half on the line itself, which is what makes the
+  # two sides of the line agree. Returns [here, there, share of there].
+  #
+  # Everything the water does to the picture reads from this: its colour, how
+  # far he can see through it, and the colour of the dark beyond that. It is a
+  # matter of *where he is*, not of when he arrived, so swimming to and fro over
+  # a line is a passage both ways.
+  def sea_mix
+    here = current_world.biome
+    local = state.diver_global_x - world_index * SCREEN_WIDTH
+    side, gap = if local < SEA_BAND then [-1, local]
+                elsif SCREEN_WIDTH - local < SEA_BAND then [1, SCREEN_WIDTH - local]
+                end
+    return [here, here, 0.0] unless side
+
+    there = world_at(world_index + side).biome
+    return [here, here, 0.0] if there.name == here.name
+
+    [here, there, 0.5 * (1.0 - gap / SEA_BAND.to_f)]
+  end
+
+  # A number part of the way to another, for mixing two seas' worth of anything.
+  def mixed(a, b, share)
+    a + (b - a) * share
+  end
+
+  # The colours the water is heading for: top and bottom, of the mixture.
+  def sea_target
+    here, there, share = sea_mix
+    [here.water_top.each_with_index.map { |c, i| mixed(c, there.water_top[i], share) },
+     here.water_bottom.each_with_index.map { |c, i| mixed(c, there.water_bottom[i], share) }]
+  end
+
+  # How far he can see, in the mixture. fog_radius is one sea's answer.
+  def sight_radius
+    here, there, share = sea_mix
+    return fog_radius(here) if share.zero?
+
+    mixed(fog_radius(here), fog_radius(there), share).to_i
+  end
+
+  # ... and the colour of the dark past it.
+  def sight_color
+    here, there, share = sea_mix
+    dark = fog_color(here)
+    return dark if share.zero?
+
+    other = fog_color(there)
+    dark.each_with_index.map { |c, i| mixed(c, other[i], share).to_i }
+  end
+
+  # The colours of the water he is in, top and bottom. They belong to the sea
+  # (or the two he is between), and they are *eased* towards it as well, so a
+  # sea he arrives in some other way than swimming still comes up over a few
+  # seconds rather than in one tick.
   def sea_palette
     biome = current_world.biome
     key = [biome.name, Kernel.tick_count]
     return state.sea_palette if state.sea_palette_at == key
 
     old = state.sea_palette
-    fresh = [biome.water_top, biome.water_bottom]
+    fresh = sea_target
     # The first look at any sea is that sea — and so is a jump across the map.
     eased = old && state.sea_palette_tick == Kernel.tick_count - 1 ? ease_palette(old, fresh) : fresh
     state.sea_palette_tick = Kernel.tick_count
@@ -238,7 +294,41 @@ class Game
     return [] unless submerged_visible?
 
     follow_the_sea
-    far_ground + light_shafts + specks
+    far_ground + light_shafts + specks + sea_curtain
+  end
+
+  CURTAIN_SCALE = 3
+  CURTAIN_W = 128 * CURTAIN_SCALE
+  CURTAIN_TILE = 256 * CURTAIN_SCALE
+  CURTAIN_RISE = 0.5 # px per tick the drift climbs
+  CURTAIN_ALPHA = 185
+
+  # Where two different seas meet there is something to see for it: drift
+  # hanging in the water along the line, rising slowly. The water turns another
+  # colour here and he sees further or less far (sea_mix) — this is what that
+  # can be put down to, so the line reads as a place in the sea and not as a
+  # seam in the program.
+  #
+  # Two sprites to a line, one above the other, and only for a line that is on
+  # the screen. It stays put in the world as he dives past it, and climbs.
+  def sea_curtain(tick = Kernel.tick_count)
+    first = state.camera_x.idiv(SCREEN_WIDTH)
+    last = (state.camera_x + SCREEN_WIDTH).idiv(SCREEN_WIDTH) + 1
+    (first..last).flat_map do |index|
+      x = index * SCREEN_WIDTH - state.camera_x - CURTAIN_W / 2
+      next [] if x >= SCREEN_WIDTH || x + CURTAIN_W <= 0
+
+      west = world_at(index - 1).biome
+      east = world_at(index).biome
+      next [] if west.name == east.name
+
+      ink = shaded(toward(west.water_top, east.water_top, 0.5).map { |c| (c + 255) / 2 })
+      bottom = -((state.camera_y - tick * CURTAIN_RISE) % CURTAIN_TILE)
+      (0..1).map do |row|
+        { x: x, y: bottom + row * CURTAIN_TILE, w: CURTAIN_W, h: CURTAIN_TILE,
+          path: "#{SCENERY}curtain.png", a: CURTAIN_ALPHA, r: ink[0], g: ink[1], b: ink[2] }
+      end
+    end
   end
 
   # The two things that ease rather than jump: which ridge stands back there,

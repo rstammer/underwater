@@ -1380,12 +1380,12 @@ class Game
     return unless FOG_OF_WAR
     return if at_open_surface? # no fog at the surface — there's daylight up here
 
-    biome = current_world.biome
-    color = fog_color(biome)
-    outputs.sprites << FogOfWar.new(state.diver,
-                                    radius: fog_radius(biome) + fog_pad(fog_radius(biome)),
-                                    color: color).to_a
-    outputs.sprites << fog_edge(fog_radius(biome), color)
+    # Both from the mixture of seas he is in (sea_mix), so neither jumps when
+    # he swims over the line between two of them.
+    radius = sight_radius
+    color = sight_color
+    outputs.sprites << FogOfWar.new(state.diver, radius: radius + fog_pad(radius), color: color).to_a
+    outputs.sprites << fog_edge(radius, color)
   end
 end
 

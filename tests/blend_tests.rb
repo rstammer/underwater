@@ -203,4 +203,173 @@ class BlendTests
 
     assert.true! drift.length <= 2, "#{drift.length} sprites for one drift"
   end
+
+  # --- the water itself, across the line ------------------------------------------
+  #
+  # The ground ran into the next sea and the water did not: how far he could
+  # see and what colour the dark was were read off the segment he was in, so
+  # both switched on the line. They are a mixture now, of the sea he is in and
+  # the one he is nearest, by how near he is.
+
+  # Under water at the east end of a sector, `back` px short of the line.
+  def dive_near_the_line(game, args, index, back)
+    args.state.diver_global_x = (index + 1) * SCREEN_WIDTH - back
+    args.state.depth_y = WorldGenerator.floor_y_at(args.state.diver_global_x) + 200
+    game.center_camera
+    game.current_world
+  end
+
+  def test_in_the_middle_of_a_sea_the_water_is_that_sea(args, assert)
+    game = build_game(args)
+    index = border_sector(game, args)
+    dive_near_the_line(game, args, index, SCREEN_WIDTH / 2)
+
+    here, _there, share = game.sea_mix
+
+    assert.equal! share, 0.0
+    assert.equal! here.name, game.current_world.biome.name
+    assert.equal! game.sight_radius, game.fog_radius(game.current_world.biome)
+  end
+
+  def test_on_the_line_it_is_half_of_each(args, assert)
+    game = build_game(args)
+    index = border_sector(game, args)
+    dive_near_the_line(game, args, index, 1)
+
+    here, there, share = game.sea_mix
+
+    assert.true! (share - 0.5).abs < 0.01, "half (#{share})"
+    assert.false! here.name == there.name
+  end
+
+  def test_between_the_same_sea_there_is_nothing_to_mix(args, assert)
+    game = build_game(args)
+    index = same_sea_sector(game, args)
+    dive_near_the_line(game, args, index, 1)
+
+    assert.equal! game.sea_mix[2], 0.0
+  end
+
+  # The point of it: nothing jumps when he swims over the line.
+  def test_sight_and_the_dark_do_not_jump_on_the_line(args, assert)
+    game = build_game(args)
+    index = border_sector(game, args)
+
+    dive_near_the_line(game, args, index, 1)
+    west_radius = game.sight_radius
+    west_dark = game.sight_color
+    west_water = game.sea_target
+    depth = args.state.depth_y
+
+    dive_near_the_line(game, args, index, -1) # one px into the next sea
+    args.state.depth_y = depth
+
+    assert.true! (game.sight_radius - west_radius).abs <= 2,
+                 "he sees #{west_radius} px on one side and #{game.sight_radius} on the other"
+    game.sight_color.each_with_index do |c, i|
+      assert.true! (c - west_dark[i]).abs <= 3, "the dark changes colour on the line (#{west_dark.inspect} to #{game.sight_color.inspect})"
+    end
+    game.sea_target.flatten.each_with_index do |c, i|
+      assert.true! (c - west_water.flatten[i]).abs <= 3, "the water changes colour on the line"
+    end
+  end
+
+  def test_but_the_two_seas_are_not_the_same_a_band_apart(args, assert)
+    game = build_game(args)
+    index = border_sector(game, args)
+
+    dive_near_the_line(game, args, index, Game::SEA_BAND)
+    west = game.sea_target
+    dive_near_the_line(game, args, index, -Game::SEA_BAND)
+
+    assert.false! game.sea_target == west, "it is still a passage from one sea into another"
+  end
+
+  # What he is shown and what is skipped behind the dark must agree, or rock
+  # goes missing at the edge of what he can see.
+  def test_the_window_in_the_dark_is_cut_for_the_mixed_sight(args, assert)
+    game = build_game(args)
+    index = border_sector(game, args)
+    dive_near_the_line(game, args, index, 1)
+
+    window = game.fog_window
+    radius = game.sight_radius
+
+    reach = radius + game.fog_pad(radius) + FogOfWar::CELL
+    assert.true! (window[1] - args.state.player_x - reach).abs < 0.01,
+                 "the window reaches #{(window[1] - args.state.player_x).round} px, his sight #{reach.round}"
+  end
+
+  # --- and a reason to be seen for it ----------------------------------------------
+  #
+  # "It got darker there" wants a "because of that". Where two different seas
+  # meet, drift hangs in the water along the line: a curtain of specks rising
+  # where the two bodies of water rub against each other.
+
+  CURTAIN = "sprites/scenery/curtain.png"
+
+  def test_the_curtain_is_on_disk(args, assert)
+    assert.false! args.gtk.stat_file(CURTAIN).nil?, "run tools/make_scenery_sprites.rb"
+  end
+
+  def test_drift_hangs_on_the_line_between_two_seas(args, assert)
+    game = build_game(args)
+    index = border_sector(game, args)
+    dive_near_the_line(game, args, index, 100)
+
+    curtain = game.sea_curtain
+    line = (index + 1) * SCREEN_WIDTH - args.state.camera_x
+
+    assert.false! curtain.empty?, "there is something to see at the line"
+    assert.true! curtain.length <= 3, "and it is a couple of sprites, not a cloud of them (#{curtain.length})"
+    curtain.each do |piece|
+      assert.equal! piece[:path], CURTAIN
+      assert.true! (piece[:x] + piece[:w] / 2.0 - line).abs < 1, "it stands on the line"
+    end
+    assert.true! curtain.map { |p| p[:y] }.min <= 0, "from the bottom of the screen"
+    assert.true! curtain.map { |p| p[:y] + p[:h] }.max >= SCREEN_HEIGHT, "to the top of it"
+  end
+
+  def test_the_same_sea_has_no_curtain_in_it(args, assert)
+    game = build_game(args)
+    index = same_sea_sector(game, args)
+    dive_near_the_line(game, args, index, 100)
+
+    assert.equal! game.sea_curtain, []
+  end
+
+  def test_no_curtain_where_the_line_is_off_the_screen(args, assert)
+    game = build_game(args)
+    index = border_sector(game, args)
+    # As far from both ends of the sector as it gets — unless the line at the
+    # other end is a border too, which is its own curtain and none of this
+    # test's business.
+    dive_near_the_line(game, args, index, 100)
+    args.state.camera_x += 2 * SCREEN_WIDTH
+
+    lines = game.sea_curtain.map { |p| p[:x] + p[:w] / 2.0 }
+    lines.each { |x| assert.true! x > -Game::CURTAIN_W && x < SCREEN_WIDTH + Game::CURTAIN_W, "one is drawn off screen at #{x.round}" }
+    assert.true! true
+  end
+
+  def test_the_drift_rises(args, assert)
+    game = build_game(args)
+    index = border_sector(game, args)
+    dive_near_the_line(game, args, index, 100)
+
+    now = game.sea_curtain(0).map { |p| p[:y] }.min
+    later = game.sea_curtain(20).map { |p| p[:y] }.min
+
+    assert.false! now == later, "it moves"
+  end
+
+  def test_the_drift_is_drawn_with_the_far_water(args, assert)
+    game = build_game(args)
+    index = border_sector(game, args)
+    dive_near_the_line(game, args, index, 100)
+
+    behind = game.sea_depth.flatten.compact.select { |p| p[:path] == CURTAIN }
+
+    assert.false! behind.empty?, "behind the floor and the rock, where the ridges are"
+  end
 end
