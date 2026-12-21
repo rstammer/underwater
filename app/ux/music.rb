@@ -50,9 +50,12 @@ class Game
   def update_music
     start_music unless args.audio[:music_surface]
 
-    target = Music.gains(Music.depth_mix(music_depth_metres))
     surface = args.audio[:music_surface]
     deep = args.audio[:music_deep]
+    return hold_music(surface, deep) if state.game_scene == "pause"
+
+    release_music(surface, deep)
+    target = Music.gains(Music.depth_mix(music_depth_metres))
     rest_or_wake(surface, deep, target[:surface])
     rest_or_wake(deep, surface, target[:deep])
     surface[:gain] = Music.approach(surface[:gain], target[:surface])
@@ -62,6 +65,23 @@ class Game
   def start_music
     args.audio[:music_surface] = {input: Music::SURFACE, looping: true, gain: Music::VOLUME, paused: false}
     args.audio[:music_deep] = {input: Music::DEEP, looping: true, gain: 0.0, paused: true}
+  end
+
+  # The pause menu stops the game, and the music with it: both loops are held
+  # where they are, gains untouched, so carrying on is carrying on and not a
+  # fade back in. Which of them were sounding is remembered, because a loop at
+  # rest is paused too and must not be woken by the menu closing.
+  def hold_music(surface, deep)
+    state.music_held ||= [surface, deep].reject { |loop| loop[:paused] }
+    surface[:paused] = true
+    deep[:paused] = true
+  end
+
+  def release_music(_surface, _deep)
+    return unless state.music_held
+
+    state.music_held.each { |loop| loop[:paused] = false }
+    state.music_held = nil
   end
 
   # A loop rests once it has faded out and is not wanted, and wakes the moment
