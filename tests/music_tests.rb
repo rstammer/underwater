@@ -1,0 +1,62 @@
+# The surface and the deep loop play side by side and the diver's depth
+# blends one into the other.
+class MusicTests
+  def build_game(args)
+    game = Game.new
+    game.args = args
+    game.initialize_game(0)
+    game
+  end
+
+  def test_near_the_surface_it_is_all_surface(args, assert)
+    assert.equal! Music.depth_mix(0), 0.0, "at the waterline"
+    assert.equal! Music.depth_mix(Music::SHALLOW_METRES), 0.0, "and just under it"
+  end
+
+  def test_far_down_it_is_all_deep(args, assert)
+    assert.equal! Music.depth_mix(Music::DEEP_METRES), 1.0, "at the deep mark"
+    assert.equal! Music.depth_mix(150), 1.0, "and well below it"
+  end
+
+  def test_the_blend_only_grows_on_the_way_down(args, assert)
+    mixes = (0..40).map { |m| Music.depth_mix(m) }
+
+    assert.true! mixes.each_cons(2).all? { |a, b| b >= a }, "never shallower going deeper"
+  end
+
+  def test_halfway_down_neither_loop_dips(args, assert)
+    gains = Music.gains(0.5)
+    power = gains[:surface]**2 + gains[:deep]**2
+
+    assert.true! (power - Music::VOLUME**2).abs < 0.0001, "equal power across the blend"
+  end
+
+  def test_both_loops_start_together_on_the_first_tick(args, assert)
+    game = build_game(args)
+    game.update_music
+
+    assert.equal! args.audio[:music_surface][:input], Music::SURFACE, "surface loop"
+    assert.equal! args.audio[:music_deep][:input], Music::DEEP, "deep loop"
+    assert.true! args.audio[:music_surface][:looping] && args.audio[:music_deep][:looping], "both loop"
+  end
+
+  def test_diving_deep_fades_toward_the_deep_loop(args, assert)
+    game = build_game(args)
+    args.state.game_scene = "area1"
+    args.state.depth_y = WATERLINE_Y - 60 * PIXELS_PER_METRE
+    600.times { game.update_music }
+
+    assert.true! args.audio[:music_deep][:gain] > 0.55, "the deep loop is up"
+    assert.true! args.audio[:music_surface][:gain] < 0.05, "the surface loop is gone"
+  end
+
+  def test_gains_fade_rather_than_jump(args, assert)
+    game = build_game(args)
+    args.state.game_scene = "area1"
+    game.update_music
+    args.state.depth_y = WATERLINE_Y - 60 * PIXELS_PER_METRE
+    game.update_music
+
+    assert.true! args.audio[:music_deep][:gain] < 0.05, "one tick later it has barely moved"
+  end
+end

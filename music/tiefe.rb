@@ -1,4 +1,4 @@
-# Underwater: Thema (Entwurf 1)
+# Underwater: Tiefe (Entwurf 1)
 #
 # Ruhige Hintergrundmusik für das Tauchen. D-Moll, langsam, viel Hall.
 # Vier Akkorde zu je 8 Schlägen, ein Durchlauf dauert gut eine halbe Minute
@@ -8,14 +8,14 @@
 # als Spur für das Spiel aufnehmen kann:
 #   :wellen   Rauschen, das langsam auf- und abschwillt
 #   :flaeche  der Akkordteppich
-#   :tiefe    leiser Grundton ganz unten
+#   :grundton leiser Grundton ganz unten
 #   :blasen   vereinzelte helle Glöckchen, wie aufsteigende Luftblasen
 #   :melodie  ein kurzes Motiv, nur jeden zweiten Durchlauf
 
 use_bpm 56
 set_volume! 2.5
 
-AKKORDE = [
+MOLL_AKKORDE = [
   chord(:d3, :m9),
   chord(:bb2, :major7),
   chord(:f3, :major7),
@@ -37,7 +37,7 @@ end
 
 live_loop :flaeche do
   with_fx :reverb, room: 1, mix: 0.7 do
-    AKKORDE.each do |akkord|
+    MOLL_AKKORDE.each do |akkord|
       synth :hollow, notes: akkord, attack: 3, sustain: 3, release: 4, amp: 1.4, cutoff: 95
       synth :dark_ambience, notes: akkord, attack: 2, sustain: 4, release: 4, amp: 0.8
       sleep 8
@@ -45,7 +45,7 @@ live_loop :flaeche do
   end
 end
 
-live_loop :tiefe do
+live_loop :grundton do
   GRUND.each do |ton|
     synth :sine, note: ton, attack: 2, sustain: 4, release: 2, amp: 0.7
     sleep 8
