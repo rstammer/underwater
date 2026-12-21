@@ -373,4 +373,72 @@ class PhotoModeTests
 
     assert.equal! args.state.game_scene, "area1"
   end
+
+  def test_a_camera_full_of_empty_water_is_unloaded_too(args, assert)
+    game = with_a_fish(args)
+    args.state.film_left = game.film_capacity - 3 # three pictures of nothing
+    game.spawn_at_surface
+
+    Game::BOAT_UNLOAD_TICKS.times { game.update_camera }
+
+    assert.equal! args.state.film_left, game.film_capacity
+    assert.equal! args.state.game_scene, "area1", "and there is nothing to show for it"
+  end
+
+  # --- the sea outside the frame steps back -------------------------------------------
+
+  def veil_area(game)
+    game.viewfinder_veil.reduce(0) { |sum, band| sum + band[:w] * band[:h] }
+  end
+
+  def frame_on_screen(game, args)
+    rect = game.frame_rect
+    { x: rect[:x] - args.state.camera_x, y: rect[:y] - args.state.camera_y, w: rect[:w], h: rect[:h] }
+  end
+
+  def test_the_veil_covers_the_screen_and_leaves_the_frame_clear(args, assert)
+    game = with_a_fish(args)
+    tap(game, args)
+    frame = frame_on_screen(game, args)
+
+    game.viewfinder_veil.each do |band|
+      apart = band[:x] + band[:w] <= frame[:x] || band[:x] >= frame[:x] + frame[:w] ||
+              band[:y] + band[:h] <= frame[:y] || band[:y] >= frame[:y] + frame[:h]
+      assert.true! apart, "a band lies over the picture: #{band}"
+    end
+    screen = args.grid.w * args.grid.h
+    assert.true! (veil_area(game) + frame[:w] * frame[:h] - screen).abs < 1, "and nothing else is left bright"
+  end
+
+  def test_the_veil_stays_on_the_screen_when_the_frame_is_at_the_edge(args, assert)
+    game = with_a_fish(args)
+    tap(game, args)
+    steer(game, args, :right, 400)
+    steer(game, args, :up, 400)
+
+    game.viewfinder_veil.each do |band|
+      assert.true! band[:x] >= 0 && band[:x] + band[:w] <= args.grid.w, "across: #{band}"
+      assert.true! band[:y] >= 0 && band[:y] + band[:h] <= args.grid.h, "up: #{band}"
+    end
+  end
+
+  def veil_alpha(args)
+    veil = args.outputs.sprites.flatten.select { |s| s[:r] == Game::VEIL_INK[0] && s[:g] == Game::VEIL_INK[1] }
+    veil.empty? ? nil : veil[-1][:a]
+  end
+
+  def test_the_veil_is_only_there_with_the_camera_up_and_darker_while_he_holds(args, assert)
+    game = with_a_fish(args)
+    args.outputs.sprites.clear
+    game.render_viewfinder_veil
+    assert.equal! veil_alpha(args), nil, "nothing while he just swims"
+
+    tap(game, args)
+    game.render_viewfinder_veil
+    assert.equal! veil_alpha(args), Game::VEIL_ALPHA
+
+    press(game, args, 5)
+    game.render_viewfinder_veil
+    assert.equal! veil_alpha(args), Game::VEIL_ALPHA_HELD, "darker with the shutter down"
+  end
 end

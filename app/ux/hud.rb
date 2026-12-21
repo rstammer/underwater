@@ -5,6 +5,7 @@ class Game
   def render_panel
     return if game_paused?
 
+    render_viewfinder_veil # under everything else here: the gauges stay bright
     render_debug
     render_gauges
     render_film_gauge
@@ -193,6 +194,39 @@ class Game
 
   def viewfinder_ink
     FINDER_GRADES[frame_quality(frame_report)] || VIEWFINDER_INK
+  end
+
+  VEIL_INK = [3, 12, 24]
+  VEIL_ALPHA = 115      # the camera is up: the sea outside the frame steps back
+  VEIL_ALPHA_HELD = 175 # the shutter is down: only the picture is left
+
+  # Everything that is not the picture, as four bands round the frame — below it,
+  # above it, and one either side between those two. Clipped to the screen, so a
+  # frame at the edge simply has a narrower band there, or none.
+  def viewfinder_veil
+    rect = frame_rect
+    left = (rect[:x] - state.camera_x).clamp(0, grid.w)
+    right = (rect[:x] + rect[:w] - state.camera_x).clamp(0, grid.w)
+    bottom = (rect[:y] - state.camera_y).clamp(0, grid.h)
+    top = (rect[:y] + rect[:h] - state.camera_y).clamp(0, grid.h)
+    [{ x: 0, y: 0, w: grid.w, h: bottom },
+     { x: 0, y: top, w: grid.w, h: grid.h - top },
+     { x: 0, y: bottom, w: left, h: top - bottom },
+     { x: right, y: bottom, w: grid.w - right, h: top - bottom }].reject do |band|
+      band[:w] <= 0 || band[:h] <= 0
+    end
+  end
+
+  # The sea outside the frame goes dark while he composes, and darker still
+  # while he holds the shutter: what will be in the picture is the bright part.
+  def render_viewfinder_veil
+    return unless framing?
+
+    alpha = state.frame_closing ? VEIL_ALPHA_HELD : VEIL_ALPHA
+    viewfinder_veil.each do |band|
+      outputs.sprites << band.merge(path: :solid, a: alpha,
+                                    r: VEIL_INK[0], g: VEIL_INK[1], b: VEIL_INK[2])
+    end
   end
 
   # The crop, while you hold the shutter. Corners rather than a full rectangle:
