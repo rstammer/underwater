@@ -1289,8 +1289,53 @@ class Game
   def render_diver
     return if state.aboard
 
-    outputs.sprites << state.diver.to_h
+    outputs.sprites << diver_sprites
     render_fog
+  end
+
+  FLOAT_LIFT = 8        # px he rides higher than his middle says while he treads water,
+  FLOAT_LIFT_SWIM = 14  # ... and while he swims along it, lying flat
+  FLOAT_SINK = 12       # px below his resting place by which that has gone again
+  RIPPLE_INK = [236, 246, 252].freeze
+
+  # Floating in the open sea: head out, not standing on anything, not in the air.
+  def afloat?
+    at_open_surface? && !on_land? && !state.airborne && !state.aboard
+  end
+
+  # Him, as he is drawn. Under water and on land that is the whole picture.
+  # Afloat it is only what is out of the water: from the air the sea is a
+  # mirror with the sky lying on it, and his legs showing through it made him
+  # stand in front of the water rather than in it. So the picture is cut at the
+  # waterline, he rides a little higher so there are shoulders to see, bobs,
+  # and the water closes round him with a ripple either side.
+  def diver_sprites
+    whole = state.diver.to_h
+    return [whole] unless afloat?
+
+    waterline = WATERLINE_Y - state.camera_y
+    sunk = (WATERLINE_Y - SURFACE_FLOAT_DEPTH - state.depth_y).clamp(0, FLOAT_SINK)
+    lift = (state.swim_pose ? FLOAT_LIFT_SWIM : FLOAT_LIFT) * (1.0 - sunk / FLOAT_SINK.to_f)
+    bob = Math.sin(Kernel.tick_count / 28.0) * 1.5
+    top = state.player_y + Diver::HEIGHT + lift + bob
+    rows = ((top - waterline) / 2).floor
+    rows = Diver::HEIGHT if rows > Diver::HEIGHT
+    ripples = float_ripples(waterline)
+    return ripples if rows < 1
+
+    [{ x: state.player_x - Diver::WIDTH, y: waterline, w: Diver::WIDTH * 2, h: rows * 2,
+       path: whole[:path], flip_horizontally: whole[:flip_horizontally],
+       source_x: whole[:source_x], source_y: whole[:source_y] + Diver::HEIGHT - rows,
+       source_w: Diver::WIDTH, source_h: rows }] + ripples
+  end
+
+  def float_ripples(waterline)
+    ink = shaded(RIPPLE_INK)
+    spread = 2 + Math.sin(Kernel.tick_count / 19.0) * 2
+    [-1, 1].map do |side|
+      { x: state.player_x + side * (15 + spread) - 5, y: waterline - 1, w: 10, h: 2,
+        path: :solid, r: ink[0], g: ink[1], b: ink[2], a: 210 }
+    end
   end
 
   # The dark closing in around him. It belongs to the *world*, not to the diver —
