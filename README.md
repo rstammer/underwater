@@ -3,7 +3,7 @@
 You are a freelance underwater wildlife photographer. Dive, find things nobody
 has a picture of, and bring the pictures home.
 
-<img width="700" alt="A diver under a rock overhang on the reef, in a circle of light whose edge dissolves into the dark, with red and purple fish, corals on the sand, gauges for air, suit and energy, and the lens naming what it is looking at" src="media/screenshot.png">
+<img width="700" alt="A diver under a ledged rock overhang on the reef, in a circle of light whose edge dissolves into the dark, with a turtle, a crab and corals on the sand, gauges for air, suit and energy, and the lens naming what it is looking at" src="media/screenshot.png">
 
 **▶ [Play it in your browser](https://stammer.dev/underwater/)**  
 **⬇ [Download for macOS, Windows or Linux](https://github.com/rstammer/underwater/releases/latest)**
