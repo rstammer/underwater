@@ -60,7 +60,7 @@ class TerrainSheet
       piece = @pieces[i]
       i += 1
       x = piece[X] + shift_x
-      next if x > right || x + piece[W] < left
+      next if x >= right || x + piece[W] <= left
 
       y = piece[Y] - camera_y
       next if y >= high || y + piece[H] <= low

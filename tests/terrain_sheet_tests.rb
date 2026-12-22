@@ -51,6 +51,16 @@ class TerrainSheetTests
     assert.equal! sheet.visible(0, 0).length, 4
   end
 
+  # Exactly at the edge is the line between the two: a piece that only touches
+  # the screen from outside has no pixel on it, one pixel further in it has.
+  def test_a_piece_that_only_touches_the_edge_is_out(args, assert)
+    touching = sheet_of(block(-40, 100), block(SCREEN_WIDTH, 100), block(100, -20), block(100, SCREEN_HEIGHT))
+    a_pixel_in = sheet_of(block(-39, 100), block(SCREEN_WIDTH - 1, 100), block(100, -19), block(100, SCREEN_HEIGHT - 1))
+
+    assert.equal! touching.visible(0, 0), []
+    assert.equal! a_pixel_in.visible(0, 0).length, 4
+  end
+
   def test_the_order_they_were_painted_in_is_kept(args, assert)
     under = block(100, 100)
     over = block(110, 105)
@@ -101,6 +111,21 @@ class TerrainSheetTests
 
     assert.equal! colour(sheet.visible(0, 0, nil, 0.25)[0]), [50, 25, 12]
     assert.equal! colour(sheet.visible(0, 0, nil, 1.0)[0]), [200, 100, 50], "and back"
+  end
+
+  # Working the colour out is the dear part, and the light is the same for
+  # minutes on end: a piece keeps the colour it was given until the light moves.
+  # (Seen here by painting one over by hand, which nothing then undoes.)
+  def test_a_piece_is_coloured_once_for_a_light(args, assert)
+    sheet = sheet_of(block(100, 100))
+    sprite = sheet.visible(0, 0, nil, 1.0, [0.5, 0.5, 0.5])[0]
+    sprite[:r] = 1
+
+    sheet.visible(-8, 0, nil, 1.0, [0.5, 0.5, 0.5])
+    assert.equal! sprite[:r], 1, "left alone while the light is the same"
+
+    sheet.visible(-8, 0, nil, 1.0, [0.6, 0.5, 0.5])
+    assert.equal! sprite[:r], 120, "and done again when it is not"
   end
 
   # A piece that was off screen while the light changed has to catch up when it

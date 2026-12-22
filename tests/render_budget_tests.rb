@@ -137,7 +137,7 @@ class RenderBudgetTests
         every = (game.world_floor(world, dx) + game.world_roof(world, dx)).flatten.compact
 
         missing = every.reject do |rect|
-          rect[:x] + rect[:w] < window[0] || rect[:x] > window[1] ||
+          rect[:x] + rect[:w] <= window[0] || rect[:x] >= window[1] ||
             rect[:y] + rect[:h] <= window[2] || rect[:y] >= window[3] ||
             drawn.any? { |kept| kept[:x] == rect[:x] && kept[:y] == rect[:y] && kept[:w] == rect[:w] }
         end
