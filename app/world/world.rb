@@ -57,6 +57,13 @@ class World
     floor.length
   end
 
+  # Something made from this segment that is worth making once — its painted
+  # ground, say. Kept with the segment, so it goes when the segment does.
+  def kept(key)
+    @kept ||= {}
+    @kept[key] ||= yield
+  end
+
   # World y of the sand surface at a given segment-local x.
   def floor_y_at(x)
     floor[column_at(x)]

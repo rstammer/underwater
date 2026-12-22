@@ -12,6 +12,11 @@ class BlendTests
 
   BLEND = "sprites/scenery/blend.png"
 
+  # Pieces of painted ground as the sprites they are, where they lie in the world.
+  def laid(pieces)
+    TerrainSheet.new(pieces).visible(0, 0, [-100_000, 100_000, -100_000, 100_000])
+  end
+
   def blends(tiles)
     tiles.flatten.compact.select { |tile| tile[:path] == BLEND }
   end
@@ -27,9 +32,9 @@ class BlendTests
     args.state.camera_x = 0
     args.state.camera_y = 0
 
-    assert.equal! game.blend(1000, 1, 400, 0, 100, 200, [1, 2, 3]), [], "west of a ramp that runs east"
-    assert.equal! game.blend(1000, 1, 1000 + Game::BLEND_W, 0, 100, 200, [1, 2, 3]), [], "past its end"
-    assert.equal! game.blend(1000, -1, 1000, 0, 100, 200, [1, 2, 3]), [], "east of a ramp that runs west"
+    assert.equal! laid(Terrain.blend(1000, 1, 400, 0, 100, 200, [1, 2, 3])), [], "west of a ramp that runs east"
+    assert.equal! laid(Terrain.blend(1000, 1, 1000 + Terrain::BLEND_W, 0, 100, 200, [1, 2, 3])), [], "past its end"
+    assert.equal! laid(Terrain.blend(1000, -1, 1000, 0, 100, 200, [1, 2, 3])), [], "east of a ramp that runs west"
   end
 
   # Solid where the other ground is, thinning away from it: column 0 of the
@@ -39,13 +44,13 @@ class BlendTests
     args.state.camera_x = 0
     args.state.camera_y = 0
 
-    east = game.blend(1000, 1, 1000, 0, 60, 200, [1, 2, 3])
+    east = laid(Terrain.blend(1000, 1, 1000, 0, 60, 200, [1, 2, 3]))
     assert.equal! east.length, 1
     assert.equal! east[0][:source_x], 0
     assert.equal! east[0][:x], 1000
     assert.false! east[0][:flip_horizontally] == true
 
-    west = game.blend(1000, -1, 940, 0, 60, 200, [1, 2, 3])
+    west = laid(Terrain.blend(1000, -1, 940, 0, 60, 200, [1, 2, 3]))
     assert.equal! west[0][:source_x], 0
     assert.equal! west[0][:x], 940
     assert.true! west[0][:flip_horizontally], "the same picture, turned round"
@@ -56,10 +61,10 @@ class BlendTests
     args.state.camera_x = 0
     args.state.camera_y = 0
 
-    strip = game.blend(1000, 1, 900, 0, 2000, 200, [1, 2, 3])
+    strip = laid(Terrain.blend(1000, 1, 900, 0, 2000, 200, [1, 2, 3]))
 
     assert.equal! strip[0][:x], 1000
-    assert.equal! strip.map { |piece| piece[:w] }.max, Game::BLEND_W
+    assert.equal! strip.map { |piece| piece[:w] }.max, Terrain::BLEND_W
   end
 
   def test_two_strips_side_by_side_carry_the_ramp_on(args, assert)
@@ -67,8 +72,8 @@ class BlendTests
     args.state.camera_x = 0
     args.state.camera_y = 0
 
-    first = game.blend(1000, 1, 1000, 0, 40, 200, [1, 2, 3])[0]
-    second = game.blend(1000, 1, 1040, 0, 40, 200, [1, 2, 3])[0]
+    first = laid(Terrain.blend(1000, 1, 1000, 0, 40, 200, [1, 2, 3]))[0]
+    second = laid(Terrain.blend(1000, 1, 1040, 0, 40, 200, [1, 2, 3]))[0]
 
     assert.equal! second[:source_x], first[:source_x] + first[:source_w]
   end
@@ -78,7 +83,7 @@ class BlendTests
     args.state.camera_x = 0
     args.state.camera_y = 0
 
-    piece = game.blend(1000, 1, 1000, 0, 40, 200, [10, 20, 30])[0]
+    piece = laid(Terrain.blend(1000, 1, 1000, 0, 40, 200, [10, 20, 30]))[0]
 
     assert.equal! [piece[:r], piece[:g], piece[:b]], [10, 20, 30]
   end
@@ -123,7 +128,7 @@ class BlendTests
     assert.false! ramp.empty?, "sector #{index} ends on a different sea and shows it"
     edge = dx + SCREEN_WIDTH
     ramp.each do |piece|
-      assert.true! piece[:x] >= edge - Game::BLEND_W - 1, "the ramp stays in the last stretch of the sector"
+      assert.true! piece[:x] >= edge - Terrain::BLEND_W - 1, "the ramp stays in the last stretch of the sector"
       assert.true! piece[:x] + piece[:w] <= edge + 1, "and inside it"
     end
   end
@@ -140,14 +145,14 @@ class BlendTests
   def test_the_lip_changes_colour_on_the_way(args, assert)
     game = build_game(args)
 
-    assert.equal! game.toward([100, 100, 100], [200, 0, 100], 0.0), [100, 100, 100]
-    assert.equal! game.toward([100, 100, 100], [200, 0, 100], 1.0), [200, 0, 100]
-    assert.equal! game.toward([100, 100, 100], [200, 0, 100], 0.5), [150, 50, 100]
+    assert.equal! Colour.toward([100, 100, 100], [200, 0, 100], 0.0), [100, 100, 100]
+    assert.equal! Colour.toward([100, 100, 100], [200, 0, 100], 1.0), [200, 0, 100]
+    assert.equal! Colour.toward([100, 100, 100], [200, 0, 100], 0.5), [150, 50, 100]
   end
 
   # --- sand against rock --------------------------------------------------------
 
-  # bodies as the roof collects them: [x, bottom, w, top, strength, material, shade, dim]
+  # bodies as the roof collects them: [x, bottom, w, top, strength, material, shade, light]
   def test_sand_drifts_onto_the_rock_beside_it(args, assert)
     game = build_game(args)
     args.state.camera_x = 0
@@ -155,12 +160,12 @@ class BlendTests
     bodies = [[0, 0, 200, 120, 110, :sand, 0, 1.0],
               [200, 0, 400, 300, 255, :rock, 0, 1.0]]
 
-    drift = blends(game.material_blends(bodies))
+    drift = blends(laid(Terrain.drifts(bodies)))
 
     assert.false! drift.empty?
     drift.each do |piece|
       assert.true! piece[:x] >= 200, "it lies on the rock, not on the sand"
-      assert.true! piece[:x] + piece[:w] <= 200 + Game::BLEND_W
+      assert.true! piece[:x] + piece[:w] <= 200 + Terrain::BLEND_W
       assert.true! piece[:y] + piece[:h] <= 120, "and no higher than the sand is piled"
     end
   end
@@ -172,7 +177,7 @@ class BlendTests
     bodies = [[0, 0, 400, 300, 255, :rock, 0, 1.0],
               [400, 0, 200, 120, 110, :sand, 0, 1.0]]
 
-    drift = blends(game.material_blends(bodies))
+    drift = blends(laid(Terrain.drifts(bodies)))
 
     assert.false! drift.empty?
     drift.each do |piece|
@@ -187,7 +192,7 @@ class BlendTests
     args.state.camera_y = 0
     bodies = [[0, 0, 200, 120, 110, :sand, 0, 1.0], [200, 0, 200, 136, 110, :sand, 0, 1.0]]
 
-    assert.equal! game.material_blends(bodies), []
+    assert.equal! laid(Terrain.drifts(bodies)), []
   end
 
   # A slope is a staircase of one-column slabs. They share the drift where it
@@ -199,7 +204,7 @@ class BlendTests
     bodies = [[0, 0, 200, 120, 110, :sand, 0, 1.0]]
     12.times { |i| bodies << [200 + i * 8, 0, 9, 200 + i * 16, 255, :rock, 0, 1.0] }
 
-    drift = blends(game.material_blends(bodies))
+    drift = blends(laid(Terrain.drifts(bodies)))
 
     assert.true! drift.length <= 2, "#{drift.length} sprites for one drift"
   end

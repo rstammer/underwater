@@ -242,7 +242,7 @@ class Game
     top, bottom = sea_palette
     below = WATERLINE_Y - world_y
     below = 0 if below < 0
-    t = below / WATER_TWILIGHT.to_f
+    t = below / SeaLight::TWILIGHT.to_f
     t = 1.0 if t > 1.0
     dim = light_at(world_y)
     shade = day_shade
@@ -322,7 +322,7 @@ class Game
       east = world_at(index).biome
       next [] if west.name == east.name
 
-      ink = shaded(toward(west.water_top, east.water_top, 0.5).map { |c| (c + 255) / 2 })
+      ink = shaded(Colour.toward(west.water_top, east.water_top, 0.5).map { |c| (c + 255) / 2 })
       bottom = -((state.camera_y - tick * CURTAIN_RISE) % CURTAIN_TILE)
       (0..1).map do |row|
         { x: x, y: bottom + row * CURTAIN_TILE, w: CURTAIN_W, h: CURTAIN_TILE,
@@ -403,7 +403,7 @@ class Game
   # top, and snow that falls and falls further down. Two sheets at two
   # distances; the nearer one is coarser, slower and fainter.
   def specks
-    deep = (1.0 - light_at(state.depth_y)) / ABYSS_DIM # 0 in daylight, 1 in the abyss
+    deep = (1.0 - light_at(state.depth_y)) / SeaLight::ABYSS_DIM # 0 in daylight, 1 in the abyss
     ink = (0..2).map { |i| SPECK_INK[i] + (SNOW_INK[i] - SPECK_INK[i]) * deep }
     tick = Kernel.tick_count
     sheet(0.62, tick * 0.11, tick * (0.03 + deep * 0.2), 2, 70 + deep * 40, ink) +
@@ -431,118 +431,7 @@ class Game
     tiles
   end
 
-  # --- grain: the sand and the rock ---------------------------------------------------
-
-  GRAIN_TILE = 640 # texture px across; drawn twice the size
-  SAND_CAP = 28
-  ROCK_LIP = 28
-  ROCK_HANG = 10 # how far the ragged edge of a slab hangs below its flat bottom
-
-  # A strip of texture laid along the world, tinted. It is cut out of the
-  # picture at the world x it covers, so the pebbles stay where they are when
-  # the camera moves — and cut in two where it runs off the end of the picture.
-  def grain(name, x, y, w, h, color)
-    wide = w.idiv(2)
-    return [] if wide < 1
-
-    from = (x + state.camera_x).round.idiv(2) % GRAIN_TILE
-    first = [wide, GRAIN_TILE - from].min
-    strip = [{ x: x, y: y, w: first * 2, h: h, path: "#{SCENERY}#{name}.png",
-               source_x: from, source_y: 0, source_w: first, source_h: h / 2,
-               r: color[0], g: color[1], b: color[2] }]
-    return strip if first == wide
-
-    strip << { x: x + first * 2, y: y, w: (wide - first) * 2, h: h, path: "#{SCENERY}#{name}.png",
-               source_x: 0, source_y: 0, source_w: wide - first, source_h: h / 2,
-               r: color[0], g: color[1], b: color[2] }
-  end
-
-  FACE_W = 640
-  FACE_H = 360
-  FACE_MIN = 12 # px: narrower than this and a face is not worth a sprite
-
-  # The face of a piece of ground: patches, strata and cracks laid over its
-  # flat colour, cut from one picture at its own place in the world, so two
-  # slabs side by side carry the same line across the join. Given in world
-  # coordinates; only the part on the screen is drawn. Up to four pieces where
-  # the ground runs off the edge of the picture.
-  def face(world_x, world_bottom, w, h, alpha = 255)
-    return [] if w < FACE_MIN
-
-    low = [world_bottom, (state.camera_y.floor.idiv(2) - 1) * 2].max
-    high = [world_bottom + h, state.camera_y + SCREEN_HEIGHT + 2].min
-    rows = ((high - low) / 2.0).ceil
-    cols = w.idiv(2)
-    return [] if rows < 2 || cols < 2
-
-    pieces = []
-    col = 0
-    while col < cols
-      from_x = (world_x.idiv(2) + col) % FACE_W
-      wide = [cols - col, FACE_W - from_x].min
-      row = 0
-      while row < rows
-        from_y = (low.idiv(2) + row) % FACE_H
-        tall = [rows - row, FACE_H - from_y].min
-        pieces << { x: world_x + col * 2 - state.camera_x, y: low + row * 2 - state.camera_y,
-                    w: wide * 2, h: tall * 2, path: "#{SCENERY}face.png", a: alpha,
-                    source_x: from_x, source_y: from_y, source_w: wide, source_h: tall }
-        row += tall
-      end
-      col += wide
-    end
-    pieces
-  end
-
   # --- one ground into another ---------------------------------------------------------
-
-  BLEND_W = 192     # px a ramp takes to go from all of the one ground to none of it
-  BLEND_TEX_H = 360 # rows of the picture; it closes on itself top to bottom
-
-  # The part of a strip of ground that lies in a ramp, as pieces of the ramp's
-  # picture in the colour of the ground that is arriving. from is the world x
-  # where that other ground stands and the ramp is solid; towards is which way
-  # it thins out, +1 east or -1 west. The strip is given in world coordinates
-  # and cut down to the ramp and to the screen. Cut at its place in the world,
-  # like a face, so neighbouring strips carry the same ramp on.
-  def blend(from, towards, world_x, world_bottom, w, h, color)
-    zone = towards > 0 ? from : from - BLEND_W
-    left = world_x > zone ? world_x : zone
-    right = world_x + w < zone + BLEND_W ? world_x + w : zone + BLEND_W
-    return [] if right - left < 2
-
-    low = [world_bottom, (state.camera_y.floor.idiv(2) - 1) * 2].max
-    high = [world_bottom + h, state.camera_y + SCREEN_HEIGHT + 2].min
-    rows = ((high - low) / 2.0).ceil
-    return [] if rows < 1
-
-    cols = ((right - left) / 2.0).ceil
-    col = (towards > 0 ? left - from : from - right).idiv(2)
-    pieces = []
-    row = 0
-    while row < rows
-      from_y = (low.idiv(2) + row) % BLEND_TEX_H
-      tall = [rows - row, BLEND_TEX_H - from_y].min
-      pieces << { x: left - state.camera_x, y: low + row * 2 - state.camera_y,
-                  w: right - left, h: tall * 2, path: "#{SCENERY}blend.png",
-                  r: color[0], g: color[1], b: color[2], flip_horizontally: towards < 0,
-                  source_x: col, source_y: from_y, source_w: cols, source_h: tall }
-      row += tall
-    end
-    pieces
-  end
-
-  # A colour part of the way to another: 0 is the first, 1 the second.
-  def toward(color, other, share)
-    color.each_with_index.map { |c, i| (c + (other[i] - c) * share).round }
-  end
-
-  # How far a stretch of ground is into the ramp that ends at edge: 0 before it
-  # begins, 1 where the next ground stands.
-  def ramp_share(world_x, w, edge)
-    share = (world_x + w / 2.0 - (edge - BLEND_W)) / BLEND_W
-    share.clamp(0.0, 1.0)
-  end
 
   # The sea east of this stretch, if it is a different one — the one whose
   # ground this stretch has to run into.
@@ -577,14 +466,6 @@ class Game
       { x: left + i * SWELL_TILE, y: top - SWELL_TALL - 6, w: SWELL_TILE, h: SWELL_TALL,
         path: "#{SCENERY}swell.png", a: power, r: ink[0], g: ink[1], b: ink[2] }
     end
-  end
-
-  # A terrace colour as sand() would tint it: strata shade, depth, hour.
-  def lit(color, shade, dim)
-    hour = day_shade
-    [((color[0] + shade) * dim * hour[0]).to_i,
-     ((color[1] + shade) * dim * hour[1]).to_i,
-     ((color[2] + shade) * dim * hour[2]).to_i]
   end
 
   # --- the edge of the dark ----------------------------------------------------------------
