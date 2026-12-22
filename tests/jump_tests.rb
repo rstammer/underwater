@@ -4,6 +4,8 @@
 # way over an island — and on a phone it was unreachable. The hop is on the
 # space bar, the diving controls are a joystick, a shutter and a pause, and a
 # phone has no space bar: you could wade to the first terrace and no further.
+require "tests/test_helper.rb"
+
 class JumpTests
   def build_game(args)
     game = Game.new

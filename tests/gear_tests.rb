@@ -1,4 +1,6 @@
 # Kit: the three clocks the game runs on, as things you own rather than rules.
+require "tests/test_helper.rb"
+
 class GearTests
   def build_game(args)
     game = Game.new

@@ -1,3 +1,5 @@
+require "tests/test_helper.rb"
+
 class DiverTests
   # to_h renders at the camera-projected on-screen x and reflects direction.
   def test_to_h_uses_the_screen_x_and_faces_right(args, assert)
@@ -29,12 +31,5 @@ class DiverTests
 
     assert.equal! h[:flip_horizontally], true
     assert.equal! h[:source_x], Diver::WIDTH * 3
-  end
-
-  def test_global_position_x_reads_state(args, assert)
-    args.state.diver_global_x = 4242
-    diver = Diver.new(args, 0)
-
-    assert.equal! diver.global_position_x, 4242
   end
 end

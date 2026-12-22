@@ -56,15 +56,6 @@ class Game
     buttons
   end
 
-  # The title only has buttons when there is a choice to make. Without a book to
-  # carry on it takes a tap anywhere, so a button would only be in the way.
-  def title_layout
-    return [] unless saved_book?
-
-    [{ id: :carry_on, label: "Weitertauchen", x: (SCREEN_WIDTH - 360) / 2, y: 96, w: 360, h: 64 },
-     { id: :start_over, label: "Neu anfangen", x: (SCREEN_WIDTH - 260) / 2, y: 22, w: 260, h: 60 }]
-  end
-
   # The joystick steers only while diving; the paused screens get taps (anywhere,
   # or on a button) but never a stick, and a stray thumb mustn't move a frozen
   # world behind a menu.

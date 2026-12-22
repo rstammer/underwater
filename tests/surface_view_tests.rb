@@ -4,6 +4,8 @@
 # through the water. An island is a wall of sand ending at the waterline, and the
 # skerries standing out in front of it are the only warning that there is more of
 # it underneath. Everything drawn from the roof has to keep that rule.
+require "tests/test_helper.rb"
+
 class SurfaceViewTests
   def build_game(args)
     game = Game.new
@@ -81,7 +83,7 @@ class SurfaceViewTests
     # And the rim itself is still on it. The fix drops the rim wherever the
     # underside is not in view, so this is the other half of it: down here the
     # underside *is* the view, and a cave roof without its lit edge is a hole.
-    assert.false! deep.select { |tile| tile[:h] == Game::ROCK_LIP }.empty?,
+    assert.false! deep.select { |tile| tile[:h] == Terrain::ROCK_LIP }.empty?,
                   "the underside of the rock is lit"
   end
 end

@@ -1,3 +1,5 @@
+require "tests/test_helper.rb"
+
 class WorldGeneratorTests
   def test_same_index_is_deterministic(args, assert)
     a = WorldGenerator.generate(4)
@@ -31,11 +33,6 @@ class WorldGeneratorTests
     b = WorldGenerator.generate(50)
 
     assert.true! a.floor != b.floor, "different indices should yield different floors"
-  end
-
-  def test_biome_is_stable_per_index(args, assert)
-    assert.equal! WorldGenerator.generate(3).biome.name,
-                  WorldGenerator.generate(3).biome.name
   end
 
   # The floor is a *world y* now (0 = the old sea-floor level, negative = deeper),

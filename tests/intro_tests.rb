@@ -1,5 +1,7 @@
 # The way into a round: the title asks for your name, and the boat tells you the
 # rest while you float alongside it.
+require "tests/test_helper.rb"
+
 class IntroTests
   def build_game(args)
     game = Game.new

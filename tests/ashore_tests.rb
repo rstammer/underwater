@@ -8,6 +8,8 @@
 # first step, from floating (his feet at WATERLINE_Y - 52) up onto rock standing
 # SHORE_LIP above the water. That gap is exactly what a rock coast *is*, and a
 # beach is a shore that starts below the waterline instead.
+require "tests/test_helper.rb"
+
 class AshoreTests
   def build_game(args)
     game = Game.new

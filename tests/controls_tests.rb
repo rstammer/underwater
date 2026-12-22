@@ -1,5 +1,7 @@
 # The on-screen touch controls: the joystick vector, button hit-testing, the
 # rising edge of a tap, and that touch and keyboard OR together.
+require "tests/test_helper.rb"
+
 class ControlsTests
   def build_game(args)
     game = Game.new

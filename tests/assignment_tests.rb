@@ -4,6 +4,8 @@
 # Artenbuch is collecting — every animal once, for ever. An assignment is the
 # other half: a thing somebody asked for, today, which may well be an animal you
 # already have a page for.
+require "tests/test_helper.rb"
+
 class AssignmentTests
   def build_game(args)
     game = Game.new
@@ -346,8 +348,11 @@ class AssignmentTests
                               day: args.state.day, sector: sector }]
   end
 
+  # The first day that brings a job of this kind. A day's pool has a dozen or
+  # more kinds in it, so eighty days could go by without one — and in one sea
+  # in a few hundred they did.
   def job_of_kind(game, args, kind)
-    (1..80).each do |day|
+    (1..600).each do |day|
       args.state.day = day
       args.state.assignment = nil
       job = game.todays_assignment
@@ -685,18 +690,6 @@ class AssignmentTests
     end
   end
 
-  # The band across the boat screen is gone: the job belongs on the deck, where
-  # the keys are, and its history belongs on a page. A strip on every page was a
-  # third place saying the same thing.
-  def test_there_is_no_band_across_the_boat_screen(args, assert)
-    game = at_sea(args)
-    sight_everything(args)
-
-    assert.false! game.respond_to?(:render_assignment_band), "no band left"
-    assert.equal! game.body_top, game.menu_top - Game::MENU_BAR_H - 14,
-                  "and the body has everything under the tabs"
-  end
-
   # A new morning has to say so. Waking up at the boat with a fresh job and no
   # word about it is how you get to the evening having done the wrong thing.
   def test_waking_up_announces_the_new_job(args, assert)
@@ -864,15 +857,6 @@ class AssignmentTests
     log = game.assignment_log
     assert.equal! log.length, Game::ASSIGNMENT_LOG_MAX, "it stops growing"
     assert.true! log.first[:day] > log.last[:day], "newest first"
-  end
-
-  # Five tabs at the old width are wider than the panel they sit in — the last
-  # one hung out over the right edge and through the "[ Tab ] blättert" hint.
-  def test_the_jobs_page_is_a_tab_again(args, assert)
-    ids = Game::BOAT_PAGES.map { |page| page[:id] }
-
-    assert.true! ids.include?(:jobs), "the record has a page"
-    assert.false! ids.include?(:job), "and it is not the old briefing page"
   end
 
   # --- where the sector on a shot comes from ---------------------------------

@@ -1,5 +1,7 @@
 # Sighting a species — laying eyes on it in the water — is what puts it in the
 # Artenbuch. The book fills in as you explore.
+require "tests/test_helper.rb"
+
 class SightingsTests
   def build_game(args)
     game = Game.new

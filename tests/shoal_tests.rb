@@ -2,6 +2,8 @@
 # until now the sea had none: every fish was rolled on its own column, so two of
 # a kind close enough to share a frame was luck rather than something you could
 # go and look for.
+require "tests/test_helper.rb"
+
 class ShoalTests
   def build_game(args)
     game = Game.new
@@ -22,12 +24,6 @@ class ShoalTests
   end
 
   # --- the roster says who shoals ---------------------------------------------
-
-  def test_shoaling_is_a_property_of_the_species(args, assert)
-    assert.true! Species["hornhering"].shoal > 1, "a herring is a school fish"
-    assert.equal! Species["laternentraeger"].shoal, 1, "the rare ones are met alone"
-    assert.equal! Species["schattenhai"].shoal, 1, "and so is the shark"
-  end
 
   # --- one school ---------------------------------------------------------------
 

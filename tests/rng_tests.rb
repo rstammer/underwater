@@ -1,3 +1,5 @@
+require "tests/test_helper.rb"
+
 class RngTests
   def test_same_seed_same_sequence(args, assert)
     a = Rng.new(7)

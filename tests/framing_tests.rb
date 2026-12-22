@@ -1,11 +1,13 @@
 # Composing a photograph. The shutter is held, a frame closes while you hold it,
 # and letting go is the picture — so the skill is where you are standing and
 # when you stop, not how near you swam.
+require "tests/test_helper.rb"
+
 class FramingTests
   def build_game(args)
     game = Game.new
     game.args = args
-    game
+    without_a_job(game)
   end
 
   # One fish, right where the frame closes onto.

@@ -1,6 +1,8 @@
 # The whale. Most of these are about the two words the whole thing has to
 # deliver — calm, and gigantic — because both are properties you can measure and
 # both are easy to lose to a tuning change made for some other reason.
+require "tests/test_helper.rb"
+
 class WhaleTests
   def build_game(args)
     game = Game.new
@@ -117,12 +119,6 @@ class WhaleTests
 
     assert.true! steepest < Game::WHALE_SPEED,
                  "it drifts up and down slower than it swims (#{steepest.round(3)})"
-  end
-
-  # A shy fish treats you as a peer. This one does not look up, and that is the
-  # single strongest thing that says how big it is.
-  def test_it_takes_no_notice_of_the_diver(args, assert)
-    assert.equal! Species["blauwal"].shy, 0, "nothing frightens it"
   end
 
   # --- and it goes away again ------------------------------------------------

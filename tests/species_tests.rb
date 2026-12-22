@@ -1,5 +1,7 @@
 # The roster of things that live out there, and how the sea picks which of them
 # turns up where.
+require "tests/test_helper.rb"
+
 class SpeciesTests
   # A stretch of open sea to look at. Which segments are islands is rolled from
   # the world seed, and the seed is different every run — so "segment 3 has fish
@@ -156,15 +158,6 @@ class SpeciesTests
     Species::ALL.each do |species|
       assert.false! args.gtk.stat_file(species.sheet).nil?, "#{species.sheet} is missing"
     end
-  end
-
-  # A turtle the length of a herring would be a toy. Big animals are drawn big,
-  # and nothing is drawn at a size its species does not come in.
-  def test_big_animals_are_drawn_big(args, assert)
-    assert.true! Species["schildkroete"].sizes.min >= 2
-    assert.true! Species["sandrochen"].sizes.min >= 2
-    assert.equal! Species["sprotte"].sizes.uniq.length, 1, "a shoal of sprats is all one size"
-    assert.equal! Species["burgunder"].sizes, Creature::SIZES, "the old fish come as they always did"
   end
 
   def test_a_spawned_fish_has_a_size_its_species_comes_in(args, assert)

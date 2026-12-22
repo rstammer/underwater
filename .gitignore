@@ -47,3 +47,6 @@ book_*.txt.bak
 
 # Notes for me, not for the repo — they live on disk but not in the tree.
 CLAUDE.md
+
+# mutation testing leaves its locks beside the source it is working on
+.mutineer/

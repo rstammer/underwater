@@ -1,6 +1,8 @@
 # The exchange at the boat: moving finds out of the pack into the hold and back
 # out again. The cursor and the transfers are plain state changes, so they test
 # without faking a single key press.
+require "tests/test_helper.rb"
+
 class StashTests
   def build_game(args)
     game = Game.new

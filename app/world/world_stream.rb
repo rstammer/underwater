@@ -168,7 +168,7 @@ class Game
     state.jellies = []
     col, floor_y, species, centre = nil
     JELLY_TRIES.times do
-      col = rand(world.columns)
+      col = jelly_field_column(world)
       floor_y = world.floor[col]
       species = Species.pick_drift(world.biome, depth_in_metres(floor_y))
       next unless species
@@ -187,6 +187,17 @@ class Game
                 # screensaver, one pulsing out of step is a crowd.
                 phase: i * 37)
     end
+  end
+
+  # A column far enough from either end of the segment that the whole field,
+  # bells and threads, hangs inside it. The animals belong to the segment they
+  # were spawned for: one drifting over the line was in water where nothing
+  # could touch it, and vanished when the diver swam across to it.
+  JELLY_MARGIN = 4        # columns: half a jellyfish across, and one to spare
+
+  def jelly_field_column(world)
+    edge = JELLY_FIELD_W + JELLY_MARGIN
+    edge + rand(world.columns - 2 * edge + 1)
   end
 
   # Somewhere in the open column with room for the whole field above the sand

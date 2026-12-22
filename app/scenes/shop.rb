@@ -318,4 +318,92 @@ class Game
                           r: SHOP_WARN[0], g: SHOP_WARN[1], b: SHOP_WARN[2], a: 200 }
     end
   end
+
+  # Two, not three. At three the stall stood three and a bit divers high: the
+  # counter came up over his head, the trestle table with it, and the man
+  # behind it read as twice his size. It is a market stall on a beach, not a
+  # civic building — the whole thing was simply drawn too big for the world,
+  # which is one number rather than three details to nudge.
+  SHOP_SCALE = 2
+  SHOP_REACH = 220 # how close counts as being at the stalls — it is a row of
+                   # them now, so the reach covers its whole width
+
+  # Where the hut stands, in world coordinates. Read off the island that is
+  # actually stamped there rather than off the island's own maths: if the two
+  # ever disagreed the shop would hang in the air or sit buried, and the world
+  # is the one that is true.
+  def shop_x
+    IslandWorld.centre_x(IslandWorld::SHOP_SECTOR)
+  end
+
+  # The *lowest* rock under the whole width of the stall, not the height at its
+  # middle. The island is terraced, so a stall centred on a step had its far end
+  # hanging in the air over the drop — counter, boards and all. Sitting it on the
+  # lowest ground buries a pixel or two of the near end instead, which reads as a
+  # building dug into a slope rather than one floating off a cliff.
+  def shop_ground_y
+    sprite = DECOR_SPRITES["shop"]
+    half = sprite[:w] * SHOP_SCALE / 2
+    crowns = [shop_x - half, shop_x, shop_x + half].map do |x|
+      slabs = world_at(x.idiv(SCREEN_WIDTH)).slabs_at(x % SCREEN_WIDTH)
+      slabs.empty? ? nil : slabs.map { |slab| slab[:crown] }.max
+    end.compact
+    return nil if crowns.empty?
+
+    crowns.min
+  end
+
+  # On the island, on foot, near the door. On foot matters: you cannot shop by
+  # treading water underneath it.
+  def at_the_shop?
+    return false unless on_land?
+
+    ground = shop_ground_y
+    return false unless ground
+
+    (state.diver_global_x - shop_x).abs <= SHOP_REACH
+  end
+
+  def shop_hut_visible?
+    visible_world_indices.include?(shop_x.idiv(SCREEN_WIDTH))
+  end
+
+  def render_shop_hut
+    return unless shop_hut_visible?
+
+    ground = shop_ground_y
+    return unless ground
+
+    sprite = DECOR_SPRITES["shop"]
+    outputs.sprites << { x: shop_x - state.camera_x - sprite[:w] * SHOP_SCALE / 2,
+                         y: ground - state.camera_y,
+                         w: sprite[:w] * SHOP_SCALE, h: sprite[:h] * SHOP_SCALE,
+                         path: sprite[:path] }
+  end
+
+  SHOP_HINT_W = 400
+
+  # The same card the boat gets, over the hut. Without it the shop was a
+  # building you could stand in front of and nothing else: the boat tells you
+  # every key it answers to, and a shop that keeps its own key a secret is a
+  # shop nobody opens. (Which is exactly what happened.)
+  def render_shop_hint
+    ground = shop_ground_y
+    return unless ground
+
+    render_boat_card(shop_action_lines, SHOP_HINT_W,
+                     shop_x - state.camera_x,
+                     ground + DECOR_SPRITES["shop"][:h] * SHOP_SCALE + 150 - state.camera_y)
+  end
+
+  # Both things you can do here on one card, rather than a second card floating
+  # over this one saying "[ E ] ansprechen": the stall and the man behind it are
+  # one place, and two panels stacked on the same spot is how it looked when
+  # they were kept apart.
+  def shop_action_lines
+    [{ text: SHOP_NAME, size: 2, color: [232, 244, 252] },
+     { text: "[ L ]  Ausrüstung kaufen", size: 0, color: [232, 226, 150] },
+     { text: "[ E ]  #{SHOP_KEEPER} ansprechen", size: 0, color: [232, 226, 150] },
+     { text: "#{state.credits} Cr dabei", size: 0, color: [150, 198, 224] }]
+  end
 end

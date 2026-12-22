@@ -4,6 +4,8 @@
 #
 # For each place: primitives in one frame and milliseconds per tick, natively.
 # The browser is slower by a constant factor, so the ranking carries over.
+require "tools/probe_places.rb"
+
 class PerfProbeTests
   PLACES = [["surface", nil, 0], ["shallow", "Sandbank", 8], ["reef", "Riff", 14],
             ["kelp", "Kelpwald", 16], ["deep", "Tiefsee", 120], ["blue", "Blauwasser", 60]]
@@ -27,6 +29,20 @@ class PerfProbeTests
       t0 = Time.now.to_f
       120.times { args.outputs.sprites.clear; args.outputs.labels.clear; game.tick }
       puts format("perf %-8s %4d sprites  %.2f ms/tick", name, prims, (Time.now.to_f - t0) * 1000 / 120)
+    end
+    assert.true! true
+  end
+
+  # The same count at fixed places on and under the islands, where most of a
+  # frame is rock. These do not move from run to run (see probe_places.rb).
+  def test_perf_at_the_islands(args, assert)
+    ProbePlaces::ALL.each do |entry|
+      game = ProbePlaces.game_at(args, entry)
+      10.times { args.outputs.sprites.clear; args.outputs.labels.clear; game.tick }
+      prims = args.outputs.sprites.flatten.compact.length
+      t0 = Time.now.to_f
+      120.times { args.outputs.sprites.clear; args.outputs.labels.clear; game.tick }
+      puts format("perf %-16s %4d sprites  %.2f ms/tick", entry[0], prims, (Time.now.to_f - t0) * 1000 / 120)
     end
     assert.true! true
   end

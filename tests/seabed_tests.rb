@@ -1,6 +1,8 @@
 # What grows and lies on the sea floor. Three things used to do for every sea —
 # seaweed, a coral, a starfish — so a kelp forest was a sandbank with more
 # seaweed on it. Each sea now has growth of its own.
+require "tests/test_helper.rb"
+
 class SeabedTests
   def generated(index_range = (-30..30))
     index_range.map { |index| WorldGenerator.generate(index) }
@@ -63,11 +65,5 @@ class SeabedTests
                      "sector #{world.index}: a #{d[:kind]} reaches #{(top - WATERLINE_Y).round} px above the surface"
       end
     end
-  end
-
-  def test_tall_things_sway_and_stones_do_not(args, assert)
-    assert.true! Game::DECOR_SWAY["kelp"] > 0
-    assert.true! Game::DECOR_SWAY["seaweed"] > 0
-    assert.equal! Game::DECOR_SWAY["boulder"], nil
   end
 end

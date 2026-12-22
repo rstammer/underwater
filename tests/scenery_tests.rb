@@ -1,5 +1,7 @@
 # The sky, the light in the water, the far ground, the grain and the soft edge
 # of the dark: what app/world/scenery.rb lays over the flat colours.
+require "tests/test_helper.rb"
+
 class SceneryTests
   def build_game(args)
     game = Game.new
@@ -185,8 +187,9 @@ class SceneryTests
     assert.equal! args.state.ridges.map { |ridge| ridge[:kind] }, [kind].compact
   end
 
-  def test_the_open_blue_has_nothing_standing_in_it(args, assert)
-    assert.equal! Game::RIDGES["Blauwasser"], nil
+  # Pieces of painted ground as the sprites they are, where they lie in the world.
+  def laid(pieces)
+    TerrainSheet.new(pieces).visible(0, 0, [-100_000, 100_000, -100_000, 100_000])
   end
 
   # --- grain ------------------------------------------------------------------------
@@ -195,7 +198,7 @@ class SceneryTests
     game = diving(args)
     args.state.camera_x = 0
 
-    strip = game.grain("sand", 100, 50, 81, 28, [255, 255, 255])
+    strip = laid(Terrain.grain("sand", 100, 50, 81, 28, [255, 255, 255]))
 
     assert.equal! strip.length, 1
     assert.equal! strip[0][:source_x], 50
@@ -205,9 +208,9 @@ class SceneryTests
   def test_a_strip_that_runs_off_the_picture_carries_on_from_its_start(args, assert)
     game = diving(args)
     args.state.camera_x = 0
-    from = (Game::GRAIN_TILE - 10) * 2 # ten texture px before the end
+    from = (Terrain::GRAIN_TILE - 10) * 2 # ten texture px before the end
 
-    strip = game.grain("sand", from, 50, 80, 28, [255, 255, 255])
+    strip = laid(Terrain.grain("sand", from, 50, 80, 28, [255, 255, 255]))
 
     assert.equal! strip.length, 2
     assert.equal! strip[0][:source_w], 10
@@ -223,8 +226,8 @@ class SceneryTests
     args.state.camera_x = 0
     args.state.camera_y = 0
 
-    left = game.face(100, 40, 60, 80)
-    right = game.face(160, 40, 60, 80)
+    left = laid(Terrain.face(100, 40, 60, 80))
+    right = laid(Terrain.face(160, 40, 60, 80))
 
     assert.equal! left.length, 1
     assert.equal! left[0][:source_x], 50
@@ -233,33 +236,31 @@ class SceneryTests
   end
 
   def test_a_face_does_not_move_on_the_rock_when_the_camera_does(args, assert)
-    game = diving(args)
-    args.state.camera_x = 0
-    args.state.camera_y = 0
-    before = game.face(100, 40, 60, 80)[0]
+    sheet = TerrainSheet.new(Terrain.face(100, 40, 60, 80))
+    before = sheet.visible(0, 0)[0]
+    cut = [before[:source_x], before[:x]]
 
-    args.state.camera_x = 37
-    after = game.face(100, 40, 60, 80)[0]
+    after = sheet.visible(-37, 0)[0]
 
-    assert.equal! after[:source_x], before[:source_x]
-    assert.equal! after[:x], before[:x] - 37
+    assert.equal! after[:source_x], cut[0], "the same part of the picture"
+    assert.equal! after[:x], cut[1] - 37, "37 px along with the rock it is on"
   end
 
+  # The ground is painted whole, and that is thousands of pixels of it. What a
+  # frame costs is what a camera sees of it.
   def test_only_the_part_of_a_face_on_the_screen_is_drawn(args, assert)
-    game = diving(args)
-    args.state.camera_x = 0
-    args.state.camera_y = 0
+    tall = TerrainSheet.new(Terrain.face(100, -3000, 60, 6000))
 
-    tall = game.face(100, -3000, 60, 6000)
-
-    assert.true! tall.length <= 3, "#{tall.length} pieces for six thousand px of rock"
-    assert.true! tall.map { |piece| piece[:h] }.reduce(0) { |a, b| a + b } <= SCREEN_HEIGHT + 8
+    assert.true! tall.length >= 8, "six thousand px of rock is many pieces (#{tall.length})"
+    seen = tall.visible(0, 0)
+    assert.true! seen.length <= 2, "#{seen.length} of them on a screen"
+    assert.true! seen.map { |piece| piece[:h] }.reduce(0) { |a, b| a + b } <= SCREEN_HEIGHT * 2
   end
 
   def test_a_sliver_of_rock_gets_no_face(args, assert)
     game = diving(args)
 
-    assert.equal! game.face(100, 40, Game::FACE_MIN - 1, 80), []
+    assert.equal! laid(Terrain.face(100, 40, Terrain::FACE_MIN - 1, 80)), []
   end
 
   # A slope is a staircase of one-column slabs. Neighbours of about a height
@@ -271,7 +272,7 @@ class SceneryTests
     stairs = [[0, 0, 9, 200, 255], [8, 0, 9, 208, 255], [16, 0, 9, 212, 255],
               [24, 0, 9, 320, 255], [32, 0, 9, 324, 255]]
 
-    faces = game.rock_faces(stairs)
+    faces = laid(Terrain.faces(stairs))
 
     assert.equal! faces.length, 2, "two terraces, two faces"
     assert.equal! faces[0][:w], 24

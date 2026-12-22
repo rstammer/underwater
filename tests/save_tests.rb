@@ -4,6 +4,8 @@
 # Everything about the *format* is tested against the pure encoder, which never
 # touches a file — a test that wrote to SaveFile::PATH would overwrite whatever
 # the person running it had actually collected.
+require "tests/test_helper.rb"
+
 class SaveTests
   def build_game(args)
     game = Game.new

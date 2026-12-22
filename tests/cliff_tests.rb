@@ -6,6 +6,8 @@
 # land, and open sea is not, so he jumped the whole drop in one frame. It hardly
 # showed while beaches sloped gently into the water — but an island with a
 # blocked shore has a wall, and off the top of one it is a hundred pixels.
+require "tests/test_helper.rb"
+
 class CliffTests
   PLATEAU_TO = 40                  # first column past the rock
   CROWN = WATERLINE_Y + 200        # a plateau standing well clear of the sea

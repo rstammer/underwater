@@ -4,6 +4,8 @@
 # decide whether to swim through. Rolled one at a time across a segment they
 # would be a fish that happens to be a jellyfish, and the whole idea would be
 # gone — so most of these are about the field being a field.
+require "tests/test_helper.rb"
+
 class JellyTests
   def build_game(args)
     game = Game.new
@@ -59,6 +61,22 @@ class JellyTests
   # Where the biome has no jellyfish there is no field. pick_drift has no
   # fallback for the same reason the sea floor's roll has none: a thing that
   # turns up everywhere is not worth finding.
+  # A jelly belongs to the segment it was spawned for, and the fauna is rolled
+  # anew when he swims into the next. A field hanging over the line hung in
+  # water where it could never be touched, and was gone as he reached it.
+  def test_a_field_keeps_inside_its_own_segment(args, assert)
+    game = a_jelly_field(args)
+
+    40.times do
+      game.spawn_fauna(game.current_world)
+      args.state.jellies.each do |jelly|
+        sprite = jelly.to_h
+        assert.true! sprite[:x] >= 0 && sprite[:x] + sprite[:w] <= SCREEN_WIDTH,
+                     "a jelly at #{sprite[:x].round}..#{(sprite[:x] + sprite[:w]).round} of a #{SCREEN_WIDTH} px segment"
+      end
+    end
+  end
+
   def test_water_without_jellyfish_has_no_field(args, assert)
     game = build_game(args)
     game.initialize_game(0)

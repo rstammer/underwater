@@ -1,0 +1,32 @@
+#!/bin/sh
+# Mutation testing: change the source a little at a time and see whether a
+# test notices. A change no test notices is behaviour nobody is holding.
+#
+# Usage: bin/mutate app/world/terrain_sheet.rb [tests/terrain_sheet_tests.rb] [mutineer options]
+#
+# The test file defaults to tests/<name>_tests.rb. Every mutant costs a start
+# of the engine — two or three seconds — so this is for one file at a time,
+# and for files with a test file of their own. The source is rewritten in
+# place while it runs and put back afterwards: commit first.
+#
+#   bin/mutate app/world/noise.rb --dry-run     list the mutants, run nothing
+#   bin/mutate app/world/rng.rb --format html --output tmp/rng.html
+cd "$(dirname "$0")/.." || exit 1
+
+source="$1"
+if [ -z "$source" ]; then
+  sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+  exit 2
+fi
+shift
+
+case "$1" in
+  tests/*) tests="$1"; shift ;;
+  *) tests="tests/$(basename "$source" .rb)_tests.rb" ;;
+esac
+if [ ! -f "$tests" ]; then
+  echo "bin/mutate: no test file $tests — name one as the second argument" >&2
+  exit 2
+fi
+
+exec bundle exec mutineer run "$source" --test "$tests" "$@"

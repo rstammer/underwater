@@ -2,6 +2,8 @@
 # species like any other — the point of them is that they are photographable —
 # but where they live is the sand itself, so they belong to the terrain in a way
 # a fish never is.
+require "tests/test_helper.rb"
+
 class CrustaceanTests
   def build_game(args)
     game = Game.new

@@ -2,6 +2,8 @@
 # up to 64 by 32 px of it — so checking that its anchor is in open water says
 # nothing about where its body is. That is how they ended up half inside cliffs
 # and poking out through the surface.
+require "tests/test_helper.rb"
+
 class FaunaFitTests
   def build_game(args)
     game = Game.new

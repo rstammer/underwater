@@ -1,6 +1,8 @@
 # A heightmap can only say "sand up to here" — it cannot describe a cave, which
 # needs rock above *and* below with water in between. Worlds can therefore carry
 # a second solid span per column (the roof); these tests pin down what it means.
+require "tests/test_helper.rb"
+
 class CaveTests
   ROOF_FROM = 20 # first column with rock overhead
   ROOF_TO = 60   # first column past it

@@ -4,6 +4,8 @@
 # you are — swim back and the same sea is computed again — which is what makes
 # the sea endless and also what stops any of it from being a landmark. This one
 # segment is *placed*, and that is the whole point of it.
+require "tests/test_helper.rb"
+
 class WreckTests
   def build_game(args)
     game = Game.new

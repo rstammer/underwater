@@ -1,5 +1,7 @@
 # The kraken: a lure, not a hunter. It shows only in the deep, tempts the camera,
 # never lets a photo land, and draws whoever chases it further down.
+require "tests/test_helper.rb"
+
 class KrakenTests
   def build_game(args)
     game = Game.new

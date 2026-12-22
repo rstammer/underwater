@@ -1,4 +1,5 @@
 # Aggregates the whole suite so `bin/test` covers everything in one run.
+require "tests/test_helper.rb"
 require "tests/diver_tests.rb"
 require "tests/creature_tests.rb"
 require "tests/species_tests.rb"
@@ -67,3 +68,5 @@ require "tests/scenery_tests.rb"
 require "tests/seabed_tests.rb"
 require "tests/blend_tests.rb"
 require "tests/afloat_tests.rb"
+require "tests/terrain_sheet_tests.rb"
+require "tests/namespace_tests.rb"

@@ -1,3 +1,5 @@
+require "tests/test_helper.rb"
+
 class LocatorTests
   def build_game(args)
     game = Game.new

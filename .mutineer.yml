@@ -1,0 +1,4 @@
+# Mutation testing (bin/mutate). Mutineer cannot load the game itself — it runs
+# in DragonRuby's Ruby, not this machine's — so every mutant is written to the
+# file and the tests are run the way they always are.
+test_command: "bin/test %{files}"

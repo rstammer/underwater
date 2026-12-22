@@ -2,6 +2,8 @@
 #
 # This is the test file the lost save should have had. Everything here is about
 # one thing: a book only ever changes when you point at it.
+require "tests/test_helper.rb"
+
 class SlotsTests
   def build_game(args)
     game = Game.new

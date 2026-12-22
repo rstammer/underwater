@@ -20,9 +20,10 @@ jellyfish fields, a wreck, open blue water and the trenches under it, walkable
 islands with tunnel systems inside them, and a blue whale out in the clear
 water if you go looking. No two islands are one shape: ridges, horns, table
 mountains, rows of stacks, and twins with a lagoon between them — some of
-those with a hole in the lagoon's floor that goes straight down into the rock. Thirty-nine species live in it, each in its own sea
-and depth band — the rarest of them at or below what your suit is rated for, so
-the last pages of the book cost real risk.
+those with a hole in the lagoon's floor that goes straight down into the rock.
+Every species lives in its own sea and depth band — the rarest of them at or
+below what your suit is rated for, so the last pages of the book cost real
+risk.
 
 <img width="49%" alt="An island at noon: a beach, palms and trees over a rock face, and a stall with surfboards beside it" src="media/island.png"> <img width="49%" alt="The open sea at dusk, the sun low in an orange and violet sky and its light broken up on the water" src="media/evening.png">
 
@@ -169,9 +170,35 @@ bin/test                        # the whole suite
 bin/test tests/framing_tests.rb # one file
 ```
 
-1000 tests across 66 files, run headless in DragonRuby's own test runner.
-`bin/test` wraps it because `--test` always exits 0, which is no use to anyone
-who wants to know whether the tests passed.
+The tests run headless in DragonRuby's own test runner. `bin/test` wraps it
+because `--test` always exits 0, which is no use to anyone who wants to know
+whether the tests passed.
+
+The game rolls dice — where the islands lie, which fish turn up — so every
+test starts from a seed made of the run's seed and its own name
+(`tests/test_helper.rb`). The same seed is the same run, and a test sees the
+same sea alone as in the suite:
+
+```sh
+bin/test tests/all_tests.rb 7   # other seas than the default seed 1
+```
+
+### Mutation testing
+
+`bin/mutate` changes a source file a little at a time — a `<` for a `<=`, a
+line taken out — and runs the file's tests against each change. A change no
+test notices is behaviour nobody is holding. It uses
+[mutineer](https://github.com/davidteren/mutineer), which runs on the Ruby of
+your machine rather than the engine's (3.4 or later; `bundle install` once):
+
+```sh
+bin/mutate app/world/noise.rb             # against tests/noise_tests.rb
+bin/mutate app/world/noise.rb --dry-run   # list the mutants, run nothing
+```
+
+Every mutant costs a start of the engine, two or three seconds, so this is for
+one file at a time. The source is rewritten in place while it runs and put
+back afterwards: commit first.
 
 ## Assets used
 
