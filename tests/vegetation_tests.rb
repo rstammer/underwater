@@ -4,6 +4,8 @@
 # palm, one a smaller palm. From a distance that reads as an atoll, which is a
 # fine thing to be but a thin one — and the range behind was a smooth ridge,
 # which reads as bare rock however green you paint it.
+require "tests/test_helper.rb"
+
 class VegetationTests
   def build_game(args)
     game = Game.new

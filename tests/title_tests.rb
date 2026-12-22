@@ -1,6 +1,8 @@
 # The title. It is built on the game's own sea now, with one left-hand column of
 # type and the choice as buttons, so most of what there is to check is that the
 # layout hangs together and that what you can see is what you can press.
+require "tests/test_helper.rb"
+
 class TitleTests
   def build_game(args)
     game = Game.new

@@ -1,3 +1,5 @@
+require "tests/test_helper.rb"
+
 class NoiseTests
   def test_value_is_deterministic(args, assert)
     a = Noise.value(1234, 512, 7)

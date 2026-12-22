@@ -1,3 +1,5 @@
+require "tests/test_helper.rb"
+
 class GameOverTests
   def build_game(args)
     game = Game.new

@@ -1,3 +1,5 @@
+require "tests/test_helper.rb"
+
 class CreatureTests
   def fish(args, species_key: "burgunder", **rest)
     Creature.new(args, 0, species: Species[species_key], **rest)

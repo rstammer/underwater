@@ -2,6 +2,8 @@
 # What a frame does with it is ask which pieces a camera sees — and that is
 # what has to be right every frame: nothing in view left out, nothing out of
 # view handed over, and the light on it the light of this moment.
+require "tests/test_helper.rb"
+
 class TerrainSheetTests
   WHITE = [200.0, 100.0, 50.0, false].freeze
   LIT_BY_THE_VIEW = [200.0, 100.0, 50.0, true].freeze

@@ -2,6 +2,8 @@
 # the frame, where and when — and once the film is developed it goes into an
 # album that stays with the career. Selling is something that happens to a
 # species once; looking at the photographs goes on for good.
+require "tests/test_helper.rb"
+
 class PhotoAlbumTests
   def build_game(args)
     game = Game.new

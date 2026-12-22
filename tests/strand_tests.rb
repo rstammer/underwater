@@ -7,6 +7,8 @@
 #
 # The first one of these was found by a playtester on the shop island, walking
 # east past Andreas' market and finding no way home (issue #16).
+require "tests/test_helper.rb"
+
 class StrandTests
   # What he can get back up: his stride. Jumping adds about 33 px of height,
   # which is *less* than the stride, so it doesn't widen this at all.

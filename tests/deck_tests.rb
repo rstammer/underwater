@@ -1,5 +1,7 @@
 # Going aboard: the boat's screen takes the whole window, opens on the deck, and
 # the deck is where the things you do at the boat are done.
+require "tests/test_helper.rb"
+
 class DeckTests
   def build_game(args)
     game = Game.new

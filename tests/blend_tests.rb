@@ -1,6 +1,8 @@
 # Where one kind of ground meets another. A sea floor used to change colour on
 # a ruled vertical line at the edge of its segment, and a beach ended against
 # its rock the same way. The one is now dithered into the other.
+require "tests/test_helper.rb"
+
 class BlendTests
   def build_game(args)
     game = Game.new

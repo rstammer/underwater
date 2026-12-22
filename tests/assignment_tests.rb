@@ -4,6 +4,8 @@
 # Artenbuch is collecting — every animal once, for ever. An assignment is the
 # other half: a thing somebody asked for, today, which may well be an animal you
 # already have a page for.
+require "tests/test_helper.rb"
+
 class AssignmentTests
   def build_game(args)
     game = Game.new

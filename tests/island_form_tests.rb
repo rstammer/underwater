@@ -4,6 +4,8 @@
 # sea was that island, a little wider or a little taller. Asked for "mehr
 # Inseltopologien": a horn, a table, a pair with a strait between them, a row
 # of stacks — and under some straits a hole straight down into the tunnel.
+require "tests/test_helper.rb"
+
 class IslandFormTests
   SEARCH = (6..200).to_a
 

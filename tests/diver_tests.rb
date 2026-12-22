@@ -1,3 +1,5 @@
+require "tests/test_helper.rb"
+
 class DiverTests
   # to_h renders at the camera-projected on-screen x and reflects direction.
   def test_to_h_uses_the_screen_x_and_faces_right(args, assert)

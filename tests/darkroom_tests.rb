@@ -3,6 +3,8 @@
 # Developing used to be a keypress that silently moved numbers — the film went,
 # the balance moved, and the one moment the whole game is *for* (a species nobody
 # had, now on paper) went past without a word. Now the tank hands you the prints.
+require "tests/test_helper.rb"
+
 class DarkroomTests
   def build_game(args)
     game = Game.new

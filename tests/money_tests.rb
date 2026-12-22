@@ -1,6 +1,8 @@
 # Money. A photograph is not a score any more — a magazine pays for it, and what
 # you fetch off the sea floor gets sold from the boat. The balance is the one
 # number a freelance never stops knowing, so it is always on screen.
+require "tests/test_helper.rb"
+
 class MoneyTests
   def build_game(args)
     game = Game.new

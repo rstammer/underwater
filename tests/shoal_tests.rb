@@ -2,6 +2,8 @@
 # until now the sea had none: every fish was rolled on its own column, so two of
 # a kind close enough to share a frame was luck rather than something you could
 # go and look for.
+require "tests/test_helper.rb"
+
 class ShoalTests
   def build_game(args)
     game = Game.new

@@ -1,3 +1,5 @@
+require "tests/test_helper.rb"
+
 class IslandTests
   def build_game(args)
     game = Game.new

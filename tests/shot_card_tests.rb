@@ -4,6 +4,8 @@
 # It used to cost a digit in a label and produce a line of text at the foot of
 # the screen, in the same size and the same place as "Rucksack voll" — so the one
 # thing you are out here to do read like a housekeeping notice.
+require "tests/test_helper.rb"
+
 class ShotCardTests
   def build_game(args)
     game = Game.new

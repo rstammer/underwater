@@ -1,6 +1,8 @@
 # The suit is the second thing that can kill you: it is rated for a depth, and
 # below that the pressure starts working on it. Air limits how *long* you stay
 # down, the suit limits how *deep* you go.
+require "tests/test_helper.rb"
+
 class SuitTests
   def build_game(args)
     game = Game.new

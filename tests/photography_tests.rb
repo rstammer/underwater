@@ -1,5 +1,7 @@
 # The camera: finding a subject, what makes a good shot, and the film roll that
 # only becomes an Artenbuch entry once you get it home and develop it.
+require "tests/test_helper.rb"
+
 class PhotographyTests
   def build_game(args)
     game = Game.new

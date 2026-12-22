@@ -4,6 +4,8 @@
 # it. A school is a different photograph of the same animal — harder to find,
 # harder to compose — so it gets its own line rather than overwriting the
 # portrait or being folded into it.
+require "tests/test_helper.rb"
+
 class FlockTests
   def build_game(args)
     game = Game.new

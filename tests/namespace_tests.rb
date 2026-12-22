@@ -9,6 +9,8 @@
 # So the source is read and counted. mruby has no Regexp, hence the string
 # work; the code is indented by StandardRB's rules, which is what makes two
 # spaces and a `def` enough to go on.
+require "tests/test_helper.rb"
+
 class NamespaceTests
   # What the game loads, in the order it loads it: main.rb and all it requires.
   def sources(args)

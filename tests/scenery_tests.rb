@@ -1,5 +1,7 @@
 # The sky, the light in the water, the far ground, the grain and the soft edge
 # of the dark: what app/world/scenery.rb lays over the flat colours.
+require "tests/test_helper.rb"
+
 class SceneryTests
   def build_game(args)
     game = Game.new

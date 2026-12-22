@@ -3,6 +3,8 @@
 # Carrying a book on used to drop you straight in the water, mid-afternoon of a
 # day you had no memory of, with a balance you had to open the boat screen to
 # find. Now the game says where you left off first, and you say when to go on.
+require "tests/test_helper.rb"
+
 class RecapTests
   def build_game(args)
     game = Game.new

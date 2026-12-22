@@ -1,5 +1,7 @@
 # Floating at the surface. The sea seen from the air is a mirror, so what is
 # under it cannot be seen — and that goes for his own legs.
+require "tests/test_helper.rb"
+
 class AfloatTests
   def build_game(args)
     game = Game.new

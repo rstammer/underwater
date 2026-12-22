@@ -1,6 +1,8 @@
 # The photo mode. F opens it; from then on he hangs still in the water and the
 # stick moves the frame instead of the man. Holding F closes the frame, letting
 # go is the picture, and the mode stays open for the next one until ESC.
+require "tests/test_helper.rb"
+
 class PhotoModeTests
   def build_game(args)
     game = Game.new

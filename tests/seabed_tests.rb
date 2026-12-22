@@ -1,6 +1,8 @@
 # What grows and lies on the sea floor. Three things used to do for every sea —
 # seaweed, a coral, a starfish — so a kelp forest was a sandbank with more
 # seaweed on it. Each sea now has growth of its own.
+require "tests/test_helper.rb"
+
 class SeabedTests
   def generated(index_range = (-30..30))
     index_range.map { |index| WorldGenerator.generate(index) }

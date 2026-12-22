@@ -1,6 +1,8 @@
 # The whale. Most of these are about the two words the whole thing has to
 # deliver — calm, and gigantic — because both are properties you can measure and
 # both are easy to lose to a tuning change made for some other reason.
+require "tests/test_helper.rb"
+
 class WhaleTests
   def build_game(args)
     game = Game.new

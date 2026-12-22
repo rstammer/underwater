@@ -4,6 +4,8 @@
 # chimneys, rectangular chambers, a beach that was sand to the bottom of the
 # sea. Reported from a screenshot with the words "diese geraden Kanten sind
 # noch unnatürlich". Everything here is about a face that used to be a line.
+require "tests/test_helper.rb"
+
 class ReliefTests
   ROCKY = 12   # a rock coast in deep water, two chambers
   RIDDLED = 31 # sand at one end, a wall inland, two galleries

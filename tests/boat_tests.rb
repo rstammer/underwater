@@ -5,6 +5,8 @@
 #
 # This file is the foundation: the boat has a place, and everything that talks
 # about home agrees on where that is. Steering it there is the next thing.
+require "tests/test_helper.rb"
+
 class BoatTests
   def build_game(args)
     game = Game.new

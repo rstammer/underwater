@@ -1,3 +1,5 @@
+require "tests/test_helper.rb"
+
 class FogOfWarTests
   # Minimal stand-in for a Diver: FogOfWar only calls #to_h and reads :x/:y.
   class DiverStub

@@ -4,6 +4,8 @@
 #
 # Not every animal: the shark hunts you, so bolting would be nonsense, and the
 # crabs already scuttle. It is a property of the species, not of the sea.
+require "tests/test_helper.rb"
+
 class ShyTests
   def build_game(args)
     game = Game.new

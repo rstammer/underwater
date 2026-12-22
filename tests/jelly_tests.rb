@@ -4,6 +4,8 @@
 # decide whether to swim through. Rolled one at a time across a segment they
 # would be a fish that happens to be a jellyfish, and the whole idea would be
 # gone — so most of these are about the field being a field.
+require "tests/test_helper.rb"
+
 class JellyTests
   def build_game(args)
     game = Game.new

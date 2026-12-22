@@ -1,5 +1,7 @@
 # The roster of things that live out there, and how the sea picks which of them
 # turns up where.
+require "tests/test_helper.rb"
+
 class SpeciesTests
   # A stretch of open sea to look at. Which segments are islands is rolled from
   # the world seed, and the seed is different every run — so "segment 3 has fish

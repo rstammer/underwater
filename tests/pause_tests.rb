@@ -1,5 +1,7 @@
 # The pause menu: ESC freezes the dive with a choice instead of throwing the
 # round away, and you can carry on or end the dive.
+require "tests/test_helper.rb"
+
 class PauseTests
   # How much of the screen the dark covers. The fog is drawn on a 40 px grid, a
   # row at a time, so it is the solids that are exactly one cell tall and a whole

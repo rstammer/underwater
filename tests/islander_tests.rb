@@ -1,6 +1,8 @@
 # The people on the beach — the island in sector -5, and the seven who spend
 # their day on it. They are the game's second piece of signposting after the
 # shop, and the only one that talks about the deep.
+require "tests/test_helper.rb"
+
 class IslanderTests
   def build_game(args)
     game = Game.new

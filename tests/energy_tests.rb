@@ -2,6 +2,8 @@
 # get it back is to go home and sleep, which ends the day and starts the next —
 # so the third gauge is also the calendar and the clock, and there is only one
 # number behind all three.
+require "tests/test_helper.rb"
+
 class EnergyTests
   def build_game(args)
     game = Game.new

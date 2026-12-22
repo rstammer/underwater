@@ -1,4 +1,6 @@
 # Andi's, on the island in sector 3.
+require "tests/test_helper.rb"
+
 class ShopTests
   def build_game(args)
     game = Game.new

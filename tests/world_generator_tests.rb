@@ -1,3 +1,5 @@
+require "tests/test_helper.rb"
+
 class WorldGeneratorTests
   def test_same_index_is_deterministic(args, assert)
     a = WorldGenerator.generate(4)

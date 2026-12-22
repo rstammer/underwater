@@ -11,6 +11,8 @@
 #
 # These are the guards on all three. They are budgets rather than exact numbers:
 # the point is that nobody quietly puts a thousand rects back.
+require "tests/test_helper.rb"
+
 class RenderBudgetTests
   def build_game(args)
     game = Game.new

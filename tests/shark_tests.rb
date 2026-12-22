@@ -3,6 +3,8 @@
 # Reported from a screenshot: the shark sitting motionless *inside* the dark rock
 # above the diver. Two things were wrong and they fed each other — it could get
 # into rock, and once in it could never get out.
+require "tests/test_helper.rb"
+
 class SharkTests
   ROOF_FROM = 20 # first column with rock overhead
   ROOF_TO = 60   # first column past it

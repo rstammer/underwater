@@ -1,6 +1,8 @@
 # The evening. Sleeping used to be a keypress that silently put the numbers
 # back up; now the day is read out before it is closed, and the reading is the
 # thing that closes it.
+require "tests/test_helper.rb"
+
 class NightTests
   def build_game(args)
     game = Game.new

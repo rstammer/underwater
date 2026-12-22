@@ -4,6 +4,8 @@
 # through the water. An island is a wall of sand ending at the waterline, and the
 # skerries standing out in front of it are the only warning that there is more of
 # it underneath. Everything drawn from the roof has to keep that rule.
+require "tests/test_helper.rb"
+
 class SurfaceViewTests
   def build_game(args)
     game = Game.new

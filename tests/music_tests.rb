@@ -1,5 +1,7 @@
 # The surface and the deep loop play side by side and the diver's depth
 # blends one into the other.
+require "tests/test_helper.rb"
+
 class MusicTests
   def build_game(args)
     game = Game.new

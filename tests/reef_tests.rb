@@ -4,6 +4,8 @@
 # to be chased, waited out or crept up on; a coral holds still and lets you
 # frame it exactly, which is what makes the reef the place a diver can learn
 # what a good frame is before the subject swims off.
+require "tests/test_helper.rb"
+
 class ReefTests
   def build_game(args)
     game = Game.new
