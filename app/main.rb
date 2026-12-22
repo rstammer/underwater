@@ -430,6 +430,10 @@ class Game
     shark.dir = 1 if shark.dir.nil?
 
     if shark_off_segment?(shark) || shark_stuck?(shark)
+      # In water that is not its own it followed him in and has now lost him:
+      # it does not come round again.
+      return state.shark_follows = false if state.shark_follows && !current_world.biome.shark
+
       shark_come_round_again(shark)
     elsif shark_blocked?(shark)
       shark.dir = -shark.dir
@@ -449,6 +453,35 @@ class Game
     end
 
     state.shark.tick(args, sprite_index)
+  end
+
+  SHARK_PURSUIT = 800 # px. Nearer than this when he crosses a line, it is after him
+
+  # The diver has swum from one segment into the next. The shark's place is
+  # kept in *his* segment's own coordinates, so it is rewritten for the new one
+  # — otherwise the animal jumps a screen's width the moment he crosses, which
+  # with the old segment's sea gone meant it simply vanished: a shark a second
+  # from biting could be shaken off by swimming over a line.
+  #
+  # And if it was close, it comes with him, into water that has no sharks of
+  # its own too. Only close: a shark a screen behind him has lost him, and one
+  # that follows does so for a single pass (update_shark).
+  #
+  # Anything that is not a swim across one boundary — a new round, coming up at
+  # the boat somewhere else — brings no shark with it.
+  def carry_the_shark(from, to)
+    shark = state.dark_shark
+    old_sea = state.active_world
+    swum = from && old_sea && (to - from).abs == 1
+    hunted = swum && shark && !at_open_surface? && (old_sea.biome.shark || state.shark_follows)
+    return state.shark_follows = false unless hunted
+
+    world_x = from * SCREEN_WIDTH + shark.x
+    middle = world_x + DarkShark::WIDTH * DarkShark::SCALE_FACTOR / 2
+    return state.shark_follows = false if (middle - state.diver_global_x).abs > SHARK_PURSUIT
+
+    shark.x = world_x - to * SCREEN_WIDTH
+    state.shark_follows = true
   end
 
   # World x of the end of the shark it swims with — where it would hit rock.
@@ -1347,12 +1380,12 @@ class Game
     return unless FOG_OF_WAR
     return if at_open_surface? # no fog at the surface — there's daylight up here
 
-    biome = current_world.biome
-    color = fog_color(biome)
-    outputs.sprites << FogOfWar.new(state.diver,
-                                    radius: fog_radius(biome) + fog_pad(fog_radius(biome)),
-                                    color: color).to_a
-    outputs.sprites << fog_edge(fog_radius(biome), color)
+    # Both from the mixture of seas he is in (sea_mix), so neither jumps when
+    # he swims over the line between two of them.
+    radius = sight_radius
+    color = sight_color
+    outputs.sprites << FogOfWar.new(state.diver, radius: radius + fog_pad(radius), color: color).to_a
+    outputs.sprites << fog_edge(radius, color)
   end
 end
 

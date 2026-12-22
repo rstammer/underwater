@@ -23,7 +23,11 @@ class IslandTests
   # shelf and a wall over it is fitted down to a walkable one, so the roll and
   # what is actually out there are not the same thing.
   def sector_with_shore(kind)
-    (1..60).find { |s| IslandWorld.new(WorldGenerator.generate(s), s).shore == kind }
+    # ... and a ridge of that kind: a twin with a strait through it has a shore
+    # in the middle of itself, which is another file's subject.
+    (1..60).find do |s|
+      IslandWorld.shape_for(s)[:form] == :ridge && IslandWorld.new(WorldGenerator.generate(s), s).shore == kind
+    end
   end
 
   def rock_island
@@ -123,7 +127,9 @@ class IslandTests
   end
 
   # Off the shores, rugged rocks break the surface: their top stands clear of the
-  # water, their base is rooted below it, and none of them sits on the island.
+  # water, their base is rooted below it — on the island's foot, where it has
+  # one: they hung in the sea as blocks once — and none of them sits on the
+  # island itself.
   # Only a rock coast has them: stacks say "the rock reaches out here, you can't
   # swim straight in", which is the opposite of what a beach says.
   def test_skerries_break_the_surface_off_the_shore(args, assert)
@@ -138,14 +144,18 @@ class IslandTests
         assert.true! rock[:crown] < WATERLINE_Y + IslandWorld::SHORE_HEIGHT,
                      "but stays low, no summit (#{rock[:crown]})"
         assert.true! rock[:ceiling] < WATERLINE_Y, "its base is under the water (#{rock[:ceiling]})"
-        assert.equal! world.roof[col], [rock], "and it is really in the world's rock"
+        standing = world.roof[col]
+        assert.equal! standing.length, 1, "one rock, from its foot to its top"
+        assert.equal! standing[0][:crown], rock[:crown], "and it is really in the world's rock"
+        assert.true! standing[0][:ceiling] <= rock[:ceiling], "rooted at least as deep as it ever was"
       end
     end
     assert.true! found >= 4, "there are rocks out in the water off both shores (#{found})"
   end
 
-  # The skerry is a real wall at the surface — you can't swim straight through it —
-  # but there is open water beneath to dive under and pass.
+  # The skerry is a real wall at the surface — you can't swim straight through it.
+  # It stands on the island's foot, so there is no slipping under it either any
+  # more: the way past a rock coast is the tunnel, whose mouth is open below.
   def test_a_surface_swimmer_is_stopped_by_a_skerry(args, assert)
     game = build_game(args)
     game.initialize_game(0)
@@ -158,8 +168,12 @@ class IslandTests
     args.state.depth_y = WATERLINE_Y - SURFACE_FLOAT_DEPTH # up at the surface
     assert.true! game.blocked?(world_x), "the rock blocks him at the surface"
 
-    args.state.depth_y = WATERLINE_Y - IslandWorld::SKERRY_DEPTH - Diver::HEIGHT * 3 # dived under it
-    assert.false! game.blocked?(world_x), "but there's open water to slip under"
+    world = game.world_at(world_x.idiv(SCREEN_WIDTH))
+    under = world.slabs_at(world_x % SCREEN_WIDTH).first[:ceiling]
+    args.state.depth_y = under - Diver::HEIGHT # in the mouth of the tunnel, under all of it
+    assert.false! game.blocked?(world_x), "but the tunnel's mouth is open underneath"
+    assert.true! under - world.floor_y_at(world_x % SCREEN_WIDTH) >= IslandWorld::MIN_GAP,
+                 "with room to swim in"
   end
 
   # World x of a skerry that really made it into a built segment.
@@ -217,6 +231,10 @@ class IslandTests
   # The first sector in a range whose island has an upper passage of its own.
   def sector_with_gallery(range, &fits)
     range.find do |sector|
+      # A ridge: these are about the passages, and a strait across the island
+      # is its own subject (tests/island_form_tests.rb).
+      next false unless IslandWorld.shape_for(sector)[:form] == :ridge
+
       galleries = island_for(sector).galleries
       !galleries.empty? && (fits.nil? || galleries.any? { |g| fits.call(g) })
     end
@@ -230,25 +248,26 @@ class IslandTests
     assert.true! with_gallery >= 3, "several islands of eleven have an upper passage (#{with_gallery})"
   end
 
-  # A gallery column carries two slabs — the rock between the levels, and the
-  # island's own lid — with swimmable water above and below the middle rock.
+  # A gallery column carries the rock between the levels and the island's own
+  # lid (which is two slabs where it is a beach: sand on stone) — with swimmable
+  # water above and below the middle rock.
   def test_a_gallery_is_a_second_passage_with_rock_between(args, assert)
     sector = sector_with_gallery(2..12)
     isle = island_for(sector)
     slices = slices_of(isle)
     gallery = isle.galleries.first
-    x = gallery[:from] + IslandWorld::SHAFT_W + 80 # past the chimney, in the passage proper
+    x = (gallery[:from] + gallery[:to]).idiv(16) * 8 # the middle of it, clear of both ends
 
     slabs = slabs_at(slices, x)
-    assert.equal! slabs.length, 2, "sector #{sector}: two slabs over the corridor at #{x}"
+    assert.true! slabs.length >= 2, "sector #{sector}: rock between the levels at #{x}, and a lid"
     lower, upper = slabs
-    assert.true! lower[:crown] - lower[:ceiling] >= IslandWorld::ROCK_SPAN,
+    assert.true! lower[:crown] - lower[:ceiling] >= IslandWorld::ROCK_SPAN / 2,
                  "the rock between the levels has real thickness (#{lower[:crown] - lower[:ceiling]})"
     assert.true! lower[:ceiling] - floor_at(slices, x) >= Diver::HEIGHT * 2,
                  "the corridor underneath stays swimmable"
     assert.true! upper[:ceiling] - lower[:crown] >= Diver::HEIGHT * 2,
                  "and so does the passage above it"
-    assert.true! upper[:crown] > upper[:ceiling], "with the island still closed over the top"
+    assert.true! slabs.last[:crown] > WATERLINE_Y, "with the island still closed over the top"
   end
 
   # The chimney is the join: there, and only there, the middle rock is missing
@@ -261,7 +280,8 @@ class IslandTests
     x = gallery[:from] + IslandWorld::SHAFT_W.idiv(2)
 
     slabs = slabs_at(slices, x)
-    assert.equal! slabs.length, 1, "sector #{sector}: no rock between the levels in the chimney"
+    assert.true! slabs.all? { |slab| slab[:ceiling] >= gallery[:ceiling] },
+                 "sector #{sector}: no rock between the levels in the chimney"
     assert.true! slabs[0][:ceiling] >= gallery[:ceiling], "it is open all the way to the gallery roof"
     world = slices[x.idiv(SCREEN_WIDTH)]
     [gallery[:floor] - 20, gallery[:floor] + 20].each do |y|
@@ -305,8 +325,8 @@ class IslandTests
   def test_a_dead_end_gallery_holds_air(args, assert)
     game = build_game(args)
     game.initialize_game(0)
-    sector = sector_with_gallery(2..30) { |g| g[:dome] }
-    assert.false! sector.nil?, "some island in thirty ends a passage in a pocket of air"
+    sector = sector_with_gallery(2..80) { |g| g[:dome] }
+    assert.false! sector.nil?, "some ridge in eighty ends a passage in a pocket of air"
 
     args.state.island_sectors = [sector]
     args.state.world_cache = {} # initialize_game already cached segments for the rolled sectors
@@ -465,7 +485,9 @@ class IslandTests
       isle = island_for(sector)
       slices = slices_of(isle)
       xs = island_xs(isle)
-      gaps = xs.map { |x| slabs_at(slices, x).first[:ceiling] - floor_at(slices, x) }
+      # Under a blue hole there is no roof at all, which is as swimmable as it gets.
+      roofed = xs.reject { |x| slabs_at(slices, x).empty? }
+      gaps = roofed.map { |x| slabs_at(slices, x).first[:ceiling] - floor_at(slices, x) }
 
       assert.true! gaps.min >= IslandWorld::MIN_GAP,
                    "sector #{sector} has a gap of #{gaps.min} — the diver is #{Diver::HEIGHT * 2} tall"

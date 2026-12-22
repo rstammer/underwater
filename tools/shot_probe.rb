@@ -39,9 +39,55 @@ class ShotProbeTests
     ["menu_jobs", :menu, 0, 0.3, :jobs],
     ["menu_log", :menu, 0, 0.3, :log],
     ["menu_kit", :menu, 0, 0.3, :kit],
+    ["end_drowned", :ending, 0, 0.3, :drowned], # how a dive that went wrong is told
+    ["end_eaten", :ending, 0, 0.3, :eaten],
+    ["end_crushed", :ending, 0, 0.3, :crushed],
+    ["end_taken", :ending, 0, 0.3, :taken],
     ["border", :border, 999, 0.3], # the east end of a sea that meets a different one
     ["aquarium", "Blauwasser", 40, 0.3], # one of everything with a body of its own
+    # Under and inside an island: [sector, where]. The sea is told to put an
+    # island on that sector, so the same rock comes up every run.
+    ["flank", :rock, 0, 0.3, [12, :flank]],
+    ["mouth", :rock, 0, 0.3, [12, :mouth]],
+    ["chamber", :rock, 0, 0.3, [12, :chamber]],
+    ["shaft", :rock, 0, 0.3, [31, :shaft]],
+    ["gallery", :rock, 0, 0.3, [31, :gallery]],
+    ["beach_foot", :rock, 0, 0.3, [31, :beach_foot]],
+    # The forms an island comes in: a twin's strait from in it and from the
+    # surface over it, the hole in its floor, a channel between two stacks.
+    ["strait", :rock, 0, 0.3, [25, :strait]],
+    ["lagoon", :rock, 0, 0.3, [25, :over]],
+    ["blue_hole", :rock, 0, 0.3, [12, :hole]],
+    ["hole_mouth", :rock, 0, 0.3, [44, :strait]],
+    ["stacks", :rock, 0, 0.3, [13, :channel]],
+    ["table", :rock, 0, 0.3, [16, :over]],
   ]
+
+  # Where in an island a scene is: world x and world y.
+  def spot_in(island, where)
+    case where
+    when :flank then [island.first_x - 130, WATERLINE_Y - 260]
+    when :mouth then [island.first_x - 60, island.tunnel_floor_y_at(island.first_x) + 150]
+    when :chamber
+      chamber = island.chambers.first
+      [chamber[:from] - 90, island.tunnel_floor_y_at(chamber[:from]) + 110]
+    when :shaft
+      gallery = island.galleries.first
+      [gallery[:from] + 40, gallery[:floor] - 30]
+    when :gallery
+      gallery = island.galleries.first
+      [gallery[:to] - 200, gallery[:floor] + 80]
+    when :strait, :over, :channel
+      at, _half = island.straits.first || [0.5, 0]
+      x = island.first_x + (island.span * at).to_i
+      [x, where == :over ? WATERLINE_Y : WATERLINE_Y - 70]
+    when :hole
+      hole = island.blue_hole
+      x = (hole[:from] + hole[:to]).idiv(2)
+      [x, (WATERLINE_Y - IslandWorld::STRAIT_DEPTH + island.corridor_ceiling_at(x)).idiv(2)]
+    else [island.last_x + 110, WATERLINE_Y - 200]
+    end
+  end
 
   def dump(args, name)
     lines = []
@@ -111,10 +157,19 @@ class ShotProbeTests
         end.max_by { |i| WorldGenerator.floor_y_at((i + 1) * SCREEN_WIDTH) }
         x = (sector + 1) * SCREEN_WIDTH - 110
       end
+      rock_y = nil
+      if biome == :rock
+        sector = page[0]
+        args.state.island_sectors = [sector]
+        args.state.world_cache = {}
+        args.state.active_world_index = nil
+        x, rock_y = spot_in(IslandWorld.new(WorldGenerator.generate(sector), sector), page[1])
+      end
       args.state.diver_global_x = x
       floor = WorldGenerator.floor_y_at(x)
       wanted = WATERLINE_Y - metres * PIXELS_PER_METRE
       args.state.depth_y = [wanted, floor + 60].max unless metres.zero?
+      args.state.depth_y = rock_y if rock_y
       args.state.depth_y = WATERLINE_Y + 400 if biome == :island
       game.clamp_depth
       game.center_camera
@@ -123,6 +178,10 @@ class ShotProbeTests
       if biome == :menu
         args.state.game_scene = "home_menu"
         args.state.boat_page = page
+      end
+      if biome == :ending
+        args.state.game_scene = "game_over"
+        args.state.death_cause = page
       end
       24.times do |i|
         stock_aquarium(args) if name == "aquarium" && i == 22

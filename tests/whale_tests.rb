@@ -200,4 +200,115 @@ class WhaleTests
 
     assert.equal! subject[:species].key, "truebfisch", "the near thing wins"
   end
+
+  # --- it keeps out of the rock ----------------------------------------------------
+  #
+  # It used to be held off the sand and nothing else: islands and cliffs were
+  # invisible to it and it swam straight through them. It does not collide now
+  # — thirty metres of animal dodging a cliff would read as panic — it simply
+  # is not there: none sets out across rock, and one that comes up on some
+  # draws off into the blue before it gets there.
+
+  # An island two segments east of him, and a point of its rock that lies at a
+  # depth a whale could be swimming at.
+  def rock_to_the_east(game, args)
+    sector = args.state.diver_global_x.idiv(SCREEN_WIDTH) + 2
+    args.state.island_sectors = [sector]
+    args.state.world_cache = {}
+    args.state.active_world_index = nil
+    first = IslandWorld.first_x_for(sector)
+    span = IslandWorld.shape_for(sector)[:span]
+    [0.5, 0.4, 0.6, 0.3, 0.7].each do |share|
+      x = first + (span * share).to_i
+      y = WATERLINE_Y - game.whale_height
+      low = WorldGenerator.smooth_floor_y_at(x) + Game::WHALE_CLEARANCE + game.whale_height / 2
+      while y > low
+        return [x, y] if game.solid_at?(x, y)
+
+        y -= 40
+      end
+    end
+    nil
+  end
+
+  def test_there_is_rock_a_whale_could_meet(args, assert)
+    game = blue_water(args)
+    assert.false! rock_to_the_east(game, args).nil?, "an island has rock at a whale's depth"
+  end
+
+  def test_the_way_is_clear_in_open_water_and_not_across_an_island(args, assert)
+    game = blue_water(args)
+    here = args.state.diver_global_x
+    assert.true! game.whale_way_clear?(here - 600, here + 600, args.state.depth_y), "nothing but water"
+
+    x, y = rock_to_the_east(game, args)
+    assert.false! game.whale_way_clear?(x - 600, x + 600, y), "rock across the way"
+    assert.false! game.whale_way_clear?(x + 600, x - 600, y), "from either side"
+  end
+
+  def test_none_sets_out_across_rock(args, assert)
+    game = blue_water(args)
+    x, y = rock_to_the_east(game, args)
+    args.state.diver_global_x = x + 300
+    args.state.depth_y = y + Game::WHALE_SPREAD
+    def game.rand(_n)
+      0 # from the west, and as far above him as it can come
+    end
+
+    assert.equal! game.new_whale, nil, "its way to him lies through the island"
+  end
+
+  def test_one_under_way_draws_off_before_it_reaches_rock(args, assert)
+    game = blue_water(args)
+    x, y = rock_to_the_east(game, args)
+    # West of the island until there is open water, and then well back from it:
+    # it has to swim up on the rock, not start in it.
+    edge = x
+    edge -= 64 until game.whale_way_clear?(edge - 400, edge, y)
+    nose = edge - 900
+    assert.true! game.whale_way_clear?(nose - 400, nose + Game::WHALE_SIGHT, y), "it starts in the clear"
+    args.state.whale = { x: nose - game.whale_width / 2, dir: 1, home_y: y, y: y,
+                         born: Kernel.tick_count, noted: true, leaving: nil }
+    args.state.diver_global_x = args.state.whale.x
+    left = false
+
+    3000.times do
+      game.update_whale
+      whale = args.state.whale
+      break unless whale
+
+      left ||= !whale.leaving.nil?
+      nose = whale.x + whale.dir * game.whale_width / 2
+      assert.false! game.solid_at?(nose.to_i, whale.y.to_i), "its nose is in the rock at #{nose.round}"
+    end
+
+    assert.true! left, "it turned away"
+    assert.equal! args.state.whale, nil, "and was gone before the island"
+  end
+
+  def test_in_open_water_it_never_draws_off(args, assert)
+    game = with_a_whale(args)
+
+    600.times { game.update_whale }
+
+    assert.false! args.state.whale.nil?, "still out there"
+    assert.equal! args.state.whale.leaving, nil
+  end
+
+  def test_drawing_off_it_fades_into_the_blue(args, assert)
+    game = with_a_whale(args)
+    args.state.depth_y -= 200 # under water, so the fauna is drawn
+    args.state.whale.x = args.state.diver_global_x
+    args.outputs.sprites.clear
+    game.render_whale
+    whole = args.outputs.sprites.flatten.last
+
+    args.state.whale.leaving = Game::WHALE_LEAVE_TICKS / 2
+    args.outputs.sprites.clear
+    game.render_whale
+    going = args.outputs.sprites.flatten.last
+
+    assert.true! (going[:a] || 255) < (whole[:a] || 255), "fainter (#{going[:a]})"
+    assert.true! going[:w] < whole[:w], "and smaller: it is going away from you, not past you"
+  end
 end

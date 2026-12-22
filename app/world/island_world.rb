@@ -34,6 +34,14 @@ class IslandWorld
                        # beach and is drawn as sand. Matches GREEN_MIN, so the
                        # sand stops exactly where the grass starts
   SHORES = [:rock, :through, :blocked]
+  # What it is shaped like. Three in eight are the ridge every island used to
+  # be; the rest:
+  #   :horn   one summit, well to one side, and a long back down from it
+  #   :table  level across the top, steep at both ends
+  #   :twin   two islands on one foot, a strait of shallow water between them
+  #           — and under some of those a hole, straight down into the tunnel
+  #   :stacks a row of low rocks with channels between
+  FORMS = [:ridge, :ridge, :ridge, :horn, :table, :twin, :twin, :stacks]
   # One island always lies just off home, and it is always one you can walk onto,
   # so a round never opens with a hunt for somewhere to come ashore.
   #
@@ -91,6 +99,22 @@ class IslandWorld
   DECOR_SEED = 808
   TUNNEL_SEED = 909
   SKERRY_SEED = 1313
+  RELIEF_SEED = 1717
+  FOOT_MAX = 520       # how far out under the water an island's foot may run ...
+  FOOT_MIN = 96        # ... and how far it runs at the least
+  FOOT_STEP = 32       # a ledge on it is this wide, or twice this
+  FOOT_FLARE = 96      # how much the tunnel's mouth opens up under the tip of it
+  SKIN = 24            # rock thinner than this is no rock: the slab ends
+  APRON = 88           # px beside a chamber over which its wall steps down
+  NOSE = 80            # px over which the rock between two levels thins to a chimney,
+  LEAN = 64            # ... and over which the tunnel's roof climbs to one — at the
+  SLOPE_MAX = 256      # least. A tall chimney takes more, up to this, or its
+                       # walls are as good as vertical again
+  SLOPE_STEPS = 8
+  SAND_BED = 40        # the thinnest a beach lies on its rock; up to twice this
+  TOOTH_CELL = 32      # px of roof one tooth or pocket takes up
+  SHELF_DEPTH = 24     # how far under the water the rock shelf off a rock coast lies
+  DEAD_END = 96        # px over which a passage that simply stops closes up
   TUNNEL_PLANTS = ["seaweed", "coral", "starfish"]
 
   SCALES = {
@@ -138,6 +162,12 @@ class IslandWorld
       shore: SHORES[rng.int(SHORES.length)],
       beach_left: rng.int(2).zero?,        # which end the blocked island's sand is on
       cliff_at: 0.30 + rng.int(16) / 100.0, # ... and how far in the wall stands
+      # Its form, and what goes with one. After everything else, as the shore was.
+      form: FORMS[rng.int(FORMS.length)],
+      strait_at: 0.40 + rng.int(21) / 100.0,  # where along a twin the water lies ...
+      strait_half: 0.07 + rng.int(4) / 100.0, # ... and half how much of it there is
+      holed: rng.int(2).zero?,                # whether that strait has a hole in its floor
+      horn_west: rng.int(2).zero?,            # which side a horn's summit is on
     }.tap do |shape|
       # Overridden after the rolls, never instead of one: the draws have to stay
       # in their order or every island in the sea changes.
@@ -146,6 +176,13 @@ class IslandWorld
       # the shop is no use behind a cliff face, and there is no talking to
       # anybody you cannot walk up to.
       shape[:shore] = :through if [HOME_SECTOR, SHOP_SECTOR, BEACH_SECTOR].include?(sector)
+      # ... and all three have things standing on them that were placed on a
+      # ridge: a market terrace, a campsite, the beach a round begins beside.
+      # So have their neighbours, as far as an island reaches: one rolled next
+      # door is stamped over the same segments, and a strait of its own across
+      # the campsite's beach would put the people who stand there in the sea.
+      near = [HOME_SECTOR, SHOP_SECTOR, BEACH_SECTOR].any? { |fixed| (sector - fixed).abs <= 2 }
+      shape[:form] = :ridge if near
     end
   end
 
@@ -160,12 +197,13 @@ class IslandWorld
   # or they quietly vanish.
   def self.covers?(sector, index)
     span = shape_for(sector)[:span]
-    first = centre_x(sector) - span.idiv(2) - REACH
+    reach = REACH > FOOT_MAX ? REACH : FOOT_MAX # its foot runs out further than its skerries
+    first = centre_x(sector) - span.idiv(2) - reach
     segment = index * SCREEN_WIDTH
-    first < segment + SCREEN_WIDTH && first + span + REACH * 2 > segment
+    first < segment + SCREEN_WIDTH && first + span + reach * 2 > segment
   end
 
-  attr_reader :span, :peak, :sector
+  attr_reader :span, :peak, :sector, :form
 
   def initialize(world, sector)
     @world = world
@@ -182,6 +220,16 @@ class IslandWorld
     @shore = shape[:shore]
     @beach_left = shape[:beach_left]
     @cliff_at = shape[:cliff_at]
+    @form = shape[:form]
+    @strait_at = shape[:strait_at]
+    @strait_half = shape[:strait_half]
+    @holed = shape[:holed]
+    @horn_west = shape[:horn_west]
+  end
+
+  # A word or two on what kind of island this is, for the tools that draw one.
+  def describe
+    "#{form}#{blue_hole ? " holed" : ""}"
   end
 
   # --- How the island meets the water --------------------------------------
@@ -278,7 +326,16 @@ class IslandWorld
       roof[col] = column_slabs(world_x(col))
     end
 
-    skerry_columns.each { |col, rock| roof[col] = [rock] }
+    # The foot goes only where nothing stands yet: another island's rock is
+    # not this one's to replace.
+    foot_columns.each { |col, slab| roof[col] = [slab] if roof[col].empty? }
+    # A skerry is the top of the foot it stands on, where there is one — rock
+    # from the tunnel's roof to above the water — and the block hanging in the
+    # sea it always was where the water is too shallow for a foot.
+    skerry_columns.each do |col, stack|
+      under = foot_columns[col]
+      roof[col] = [under && roof[col] == [under] ? rock(under[:ceiling], stack[:crown]) : stack]
+    end
 
     World.new(index: @world.index, biome: @world.biome, floor: floor, roof: roof,
               decorations: decorations(roof) + tunnel_decor(floor),
@@ -298,24 +355,339 @@ class IslandWorld
   # only the lid, so the water runs from the corridor floor straight up.
 
   def column_slabs(world_x)
+    return [] if blue_hole_at?(world_x)
+
     corridor = corridor_ceiling_at(world_x)
     crown = crown_y_at(world_x)
     gallery = gallery_at(world_x)
-    return [lid(corridor, crown, world_x)] unless gallery
-    return [lid(gallery_ceiling_at(gallery, world_x), crown, world_x)] if shaft?(gallery, world_x)
+    unless gallery
+      ceiling, crown = beside_the_hole(leaning(corridor, world_x, crown), crown, world_x)
+      return lid(ceiling, crown, world_x)
+    end
 
-    [{ ceiling: corridor, crown: gallery[:floor] },
-     lid(gallery_ceiling_at(gallery, world_x), crown, world_x)]
+    over = lid(gallery_ceiling_at(gallery, world_x), crown, world_x)
+    return over if shaft?(gallery, world_x)
+
+    between = between_levels(gallery, world_x, corridor)
+    between ? [between] + over : over
   end
 
-  # The island's own lid — the slab whose top is the skyline. Tagged where that
-  # top is beach rather than mountain, so the renderer can lay sand there instead
-  # of stone. A rock coast never gets the tag however low it sits, and neither do
-  # the skerries, which are rock by definition.
+  # A piece of this island. Tagged as such, because all of an island is one
+  # stone: the rock between two passages was drawn in the colour of the sea it
+  # stood in, and the lid over it in the island's own, side by side.
+  def rock(ceiling, crown)
+    { ceiling: ceiling, crown: crown, isle: true }
+  end
+
+  # The island's own lid — what is over a column, up to the skyline. Where that
+  # is beach it is two slabs: sand, lying on the rock it lies on. It was one
+  # slab of sand from the beach to the roof of the tunnel, however far down that
+  # was. A rock coast never gets sand however low it sits, and neither do the
+  # skerries, which are rock by definition.
   def lid(ceiling, crown, world_x)
-    slab = { ceiling: ceiling, crown: crown }
-    slab[:sand] = true if beach_top?(world_x, crown)
-    slab
+    return [] if crown - ceiling < World::COLUMN_WIDTH # no rock left: the water runs through
+    return [rock(ceiling, crown)] unless beach_top?(world_x, crown) || lagoon_sand?(world_x, crown)
+    return [rock(ceiling, crown).merge(sand: true)] if crown - ceiling <= SAND_BED * 2 + 16
+
+    bed = crown - sand_bed(world_x)
+    [rock(ceiling, bed), rock(bed, crown).merge(sand: true, bedded: true)]
+  end
+
+  # How deep the sand lies here: by the terrace, so it ends on no ruled line.
+  def sand_bed(world_x)
+    SAND_BED + (rough(world_x.idiv(TOOTH_CELL) * TOOTH_CELL, 8) * 6).to_i * 8
+  end
+
+  # --- Relief ----------------------------------------------------------------
+  #
+  # Rock does not end on a ruled line. Every face that used to — the roof of
+  # the tunnel, the walls of a chamber, the sides of a chimney, the island's own
+  # flank from the surface to the sea floor — is cut into ledges here, and all
+  # of it from the world position alone, so it is the same rock from whichever
+  # segment it is built.
+
+  # A number in 0..1 that belongs to this spot in the rock and no other.
+  def rough(world_x, salt)
+    Noise.jitter(world_x.idiv(World::COLUMN_WIDTH), RELIEF_SEED + salt)
+  end
+
+  def step8(value)
+    (value / 8.0).floor * 8
+  end
+
+  # What the water stands on: the tunnel's floor inside the island, and the
+  # sea's own out under its foot.
+  def ground_y_at(world_x)
+    return tunnel_floor_y_at(world_x) if world_x >= first_x && world_x < last_x
+
+    WorldGenerator.floor_y_at(world_x)
+  end
+
+  # The tunnel's roof where nothing else is going on: level across each
+  # terrace, over the highest ground under it.
+  def plain_ceiling_at(world_x)
+    from = WorldGenerator.terrace_start(world_x)
+    to = from + WorldGenerator.terrace_width(world_x) - World::COLUMN_WIDTH
+    ground = ground_y_at(from)
+    far = ground_y_at(to)
+    (far > ground ? far : ground) + tunnel_height_at(world_x)
+  end
+
+  # Here and there a tooth hangs from the roof, or a pocket is broken up into it.
+  # Read by the half-terrace-block, not the terrace: a tooth one column wide
+  # is a needle, and a roof with a needle in every other column is a comb.
+  def tooth(terrace_x)
+    cell = terrace_x.idiv(TOOTH_CELL) * TOOTH_CELL
+    roll = rough(cell, 1)
+    return -(16 + (rough(cell, 2) * 4).to_i * 8) if roll > 0.84
+    return 8 + (rough(cell, 2) * 4).to_i * 8 if roll < 0.22
+
+    0
+  end
+
+  def chamber_at(world_x)
+    chambers.find { |c| world_x >= c[:from] && world_x < c[:to] }
+  end
+
+  def near_a_chamber?(world_x)
+    chambers.any? { |c| world_x >= c[:from] - APRON && world_x < c[:to] + APRON }
+  end
+
+  # How much lower a dome's roof hangs this close to its own edge: it is an
+  # arch. Never as much as the air is deep, so there is air under all of it.
+  def shoulder(inset, key)
+    wide = (rough(key, 3) * 2).to_i * 8
+    return 56 + (rough(key, 4) * 2).to_i * 8 if inset < 16 + wide
+    return 32 if inset < 40 + wide
+    return 16 if inset < 64 + wide
+
+    0
+  end
+
+  # The roof of a dome between two edges, at this x.
+  def arch(top, from, to, world_x)
+    west = world_x - from
+    east = to - World::COLUMN_WIDTH - world_x
+    top - (west < east ? shoulder(west, from) : shoulder(east, to))
+  end
+
+  # How far below the air a dome's wall has stepped, this far outside it.
+  def apron_drop(distance, key)
+    step = (distance - World::COLUMN_WIDTH).idiv(16)
+    16 + step * 32 + (rough(key + step * 8, 5) * 2).to_i * 8
+  end
+
+  # Beside a chamber the tunnel's roof climbs to it in steps — and is held
+  # under the water standing in the chamber, or the air would run out along it.
+  def beside_a_chamber(world_x, plain)
+    chambers.each do |c|
+      distance = if world_x < c[:from] then c[:from] - world_x
+                 elsif world_x >= c[:to] then world_x - c[:to] + World::COLUMN_WIDTH
+                 end
+      next if distance.nil? || distance > APRON
+
+      line = c[:ceiling] - AIR_DEPTH
+      stair = line - apron_drop(distance, world_x < c[:from] ? c[:from] : c[:to])
+      roof = stair > plain ? stair : plain
+      return roof > line - 16 ? line - 16 : roof
+    end
+    plain
+  end
+
+  # The lid's underside beside a chimney: it climbs toward the passage above
+  # rather than standing as the chimney's other wall.
+  def leaning(corridor, world_x, crown)
+    return corridor if near_a_chamber?(world_x)
+
+    galleries.each do |g|
+      west = world_x < g[:from]
+      distance = if west then g[:from] - world_x
+                 elsif !g[:dead_end] && world_x >= g[:to] then world_x - g[:to] + World::COLUMN_WIDTH
+                 end
+      next if distance.nil?
+
+      key = west ? g[:from] : g[:to]
+      width = slope_width(g[:ceiling] - corridor_ceiling_at(west ? g[:from] - 8 : g[:to]), LEAN)
+      next if distance > width
+
+      lifted = corridor + step8((g[:ceiling] - corridor) * slope_share(distance - 8, width, key, 7))
+      lifted = crown - ROCK_SPAN if lifted > crown - ROCK_SPAN
+      return lifted > corridor ? lifted : corridor
+    end
+    corridor
+  end
+
+  # How wide a slope standing in for a wall of this height is.
+  def slope_width(height, least)
+    width = step8(height * 0.3)
+    width = least if width < least
+    width > SLOPE_MAX ? SLOPE_MAX : width
+  end
+
+  # How much of the wall is still standing this far along its slope: nearly
+  # all of it at the chimney, none at the far end, in SLOPE_STEPS uneven steps.
+  def slope_share(distance, width, key, salt)
+    step = (distance * SLOPE_STEPS).idiv(width)
+    share = 1.0 - (step + 0.2 + rough(key + step * 8, salt) * 0.8) / SLOPE_STEPS
+    share < 0.0 ? 0.0 : share
+  end
+
+  # The rock between the corridor and the passage over it. Towards a chimney
+  # it thins from above and from below until there is none: a nose, where it
+  # used to end on a vertical line.
+  def between_levels(gallery, world_x, corridor)
+    bite = nose_bite(gallery, world_x)
+    floor = gallery_floor_at(gallery, world_x)
+    thick = floor - corridor
+    crown = floor - step8(thick * bite * 0.55)
+    ceiling = corridor + step8(thick * bite * 0.45)
+    crown - ceiling < SKIN ? nil : rock(ceiling, crown)
+  end
+
+  # How much of that rock is gone here: all of it at the chimney, none of it
+  # NOSE further in.
+  def nose_bite(gallery, world_x)
+    distance = world_x - (gallery[:from] + SHAFT_W)
+    key = gallery[:from]
+    unless gallery[:dead_end]
+      other = gallery[:to] - SHAFT_W - World::COLUMN_WIDTH - world_x
+      if other < distance
+        distance = other
+        key = gallery[:to]
+      end
+    end
+    edge = key == gallery[:from] ? gallery[:from] + SHAFT_W : gallery[:to] - SHAFT_W - World::COLUMN_WIDTH
+    width = slope_width(gallery[:floor] - corridor_ceiling_at(edge), NOSE)
+    return 0.0 if distance >= width
+
+    slope_share(distance, width, key, 6)
+  end
+
+  # --- The foot ---------------------------------------------------------------
+  #
+  # An island was a wall from the surface to the roof of its tunnel, exactly on
+  # its end: a box hanging in the sea. It stands on a foot now — rock running
+  # out under the water from each shore and down, in ledges, to a tip over the
+  # tunnel's mouth, which opens up under it.
+
+  def foot(side)
+    @feet ||= {}
+    return @feet[side] if @feet.key?(side)
+
+    edge = side == :west ? first_x : last_x - World::COLUMN_WIDTH
+    shore = crown_y_at(edge) - World::COLUMN_WIDTH
+    top = shore < WATERLINE_Y - 16 ? shore : WATERLINE_Y - 16
+    drop = top - corridor_ceiling_at(edge)
+    salt = sector * 53 + (side == :west ? 1 : 2)
+    reach = snap((drop * (0.55 + 0.35 * Noise.jitter(salt, RELIEF_SEED + 9))).to_i)
+    reach = FOOT_MIN if reach < FOOT_MIN
+    reach = FOOT_MAX if reach > FOOT_MAX
+    # Off a rock coast the skerries stand on it: a shelf just under the water
+    # as far out as they go, and only then the way down.
+    shelf = skerry_reach(side)
+    reach += shelf
+    reach = FOOT_MAX if reach > FOOT_MAX
+    @feet[side] = if drop < SKIN * 3 then nil
+                  else { top: top, reach: reach, shelf: shelf,
+                         power: 0.7 + 0.9 * Noise.jitter(salt, RELIEF_SEED + 10) }
+                  end
+  end
+
+  # How far off this shore its skerries stand, in px — 0 off a beach, which
+  # has none.
+  def skerry_reach(side)
+    cluster = skerry_clusters.find { |start_x, _width| side == :west ? start_x < first_x : start_x >= last_x }
+    return 0 unless cluster
+
+    start_x, width = cluster
+    outer = side == :west ? first_x - start_x : start_x + width * World::COLUMN_WIDTH - last_x
+    outer + 2 * World::COLUMN_WIDTH
+  end
+
+  # The ledge of the foot a world x lies on: [where it starts, how wide it is].
+  # Ledges are cut on the world's own grid, one or two FOOT_STEPs wide.
+  def foot_ledge(world_x)
+    pair = world_x.idiv(FOOT_STEP * 2) * FOOT_STEP * 2
+    return [pair, FOOT_STEP * 2] if rough(pair, 15) < 0.4
+
+    [world_x.idiv(FOOT_STEP) * FOOT_STEP, FOOT_STEP]
+  end
+
+  # How far along the way down a ledge is, 0..1 — read at its far end, so the
+  # whole of it is level. nil past the end of the foot.
+  def foot_share(shape, west, world_x)
+    start, width = foot_ledge(world_x)
+    far = west ? first_x - start : start + width - last_x
+    return nil if (west ? first_x - world_x : world_x - last_x + World::COLUMN_WIDTH) > shape[:reach]
+
+    far = shape[:reach] if far > shape[:reach]
+    slope = shape[:reach] - shape[:shelf]
+    far <= shape[:shelf] ? 0.0 : (far - shape[:shelf]) / slope.to_f
+  end
+
+  # How far below its top the foot has fallen by then, as a share of the way
+  # to the roof of the tunnel's mouth. Knobbly, but less and less so toward the
+  # tip, or a ledge of it would stand free in the water past where it had
+  # already run out.
+  def foot_fall(shape, share, key)
+    return 0.0 if share.zero?
+
+    knob = (rough(key, 11) - 0.5) * 0.14 * (1.0 - share)
+    fall = share**shape[:power] + knob
+    fall < 0.0 ? 0.0 : fall
+  end
+
+  # The foot's rock over a world x outside the island, or nil where it has
+  # run out.
+  def foot_slab_at(world_x)
+    west = world_x < first_x
+    shape = foot(west ? :west : :east)
+    return nil unless shape
+
+    share = foot_share(shape, west, world_x)
+    return nil if share.nil? || share > 0.9 # the last of it is too thin to be anything
+
+    start, _width = foot_ledge(world_x)
+    ceiling = corridor_ceiling_at(world_x) + step8(FOOT_FLARE * share * share)
+    top = shape[:top] - (share.zero? ? SHELF_DEPTH - 16 + (rough(start, 14) * 3).to_i * 8 : 0)
+    fall = foot_fall(shape, share, start)
+
+    # The edge of a ledge is worn: its column nearest the island stands half
+    # way up to the ledge above, the one after that a little. Without it every
+    # riser was a ruled vertical line as high as the ledge was far down.
+    step = west ? World::COLUMN_WIDTH : -World::COLUMN_WIDTH
+    [[step, 0.5], [step * 2, 0.2]].each do |reach, worn|
+      inner = world_x + reach
+      next if west ? inner >= first_x : inner < last_x
+
+      above = foot_share(shape, west, inner)
+      next if above.nil? || above == share
+
+      fall -= (fall - foot_fall(shape, above, foot_ledge(inner)[0])) * worn
+      break
+    end
+
+    crown = top - step8((top - ceiling) * fall)
+    crown = top if crown > top
+    crown - ceiling < SKIN ? nil : rock(ceiling, crown)
+  end
+
+  # The foot in this segment, keyed by column.
+  def foot_columns
+    @foot_columns ||= begin
+      cols = {}
+      [[first_x - FOOT_MAX, first_x], [last_x, last_x + FOOT_MAX]].each do |from, to|
+        x = from
+        while x < to
+          if in_segment?(x)
+            slab = foot_slab_at(x)
+            cols[(x - segment_x).idiv(World::COLUMN_WIDTH)] = slab if slab
+          end
+          x += World::COLUMN_WIDTH
+        end
+      end
+      cols
+    end
   end
 
   def beach_top?(world_x, crown)
@@ -326,8 +698,8 @@ class IslandWorld
   # The corridor's own roof: a chamber dome where there is one, otherwise the
   # rolling tunnel height — never tighter than the diver.
   def corridor_ceiling_at(world_x)
-    base = tunnel_floor_y_at(world_x)
-    ceiling = chamber_ceiling_at(world_x) || base + tunnel_height_at(world_x)
+    base = ground_y_at(world_x)
+    ceiling = chamber_ceiling_at(world_x) || beside_a_chamber(world_x, plain_ceiling_at(world_x))
     ceiling - base < MIN_GAP ? base + MIN_GAP : ceiling
   end
 
@@ -347,9 +719,50 @@ class IslandWorld
   # The roof of a gallery, lifted over the last stretch of a dead end so the air
   # trapped up there has somewhere to sit.
   def gallery_ceiling_at(gallery, world_x)
-    return gallery[:ceiling] unless gallery[:dome] && world_x >= gallery[:to] - DOME_SPAN
+    plain = gallery[:ceiling] + gallery_pocket(gallery, world_x) - closing(gallery, world_x)
+    return plain unless gallery[:dome]
 
-    gallery[:ceiling] + GALLERY_RISE
+    from = gallery[:to] - DOME_SPAN
+    top = gallery[:ceiling] + GALLERY_RISE
+    return arch(top, from, gallery[:to], world_x) if world_x >= from
+
+    # Up to it the roof climbs in steps, under the water standing in there.
+    distance = from - world_x
+    return plain if distance > APRON
+
+    stair = top - AIR_DEPTH - apron_drop(distance, from)
+    stair > plain ? stair : plain
+  end
+
+  # A passage is not bored: its roof is broken up into pockets here and there,
+  # and its floor is worn down. Both only ever make more water, so whatever fit
+  # still fits.
+  def gallery_pocket(gallery, world_x)
+    cell = world_x.idiv(TOOTH_CELL) * TOOTH_CELL
+    roll = rough(cell, 12)
+    roll < 0.4 ? 8 + (roll * 10).to_i * 8 : 0 # 8..32, over two terraces in five
+  end
+
+  def gallery_floor_at(gallery, world_x)
+    cell = world_x.idiv(TOOTH_CELL) * TOOTH_CELL
+    roll = rough(cell, 13)
+    gallery[:floor] - (roll < 0.45 ? 8 + (roll * 6).to_i * 8 : 0) + closing(gallery, world_x)
+  end
+
+  # A passage that simply stops (no air at the end of it) used to stop on a
+  # wall. It closes up instead: the roof comes down and the floor comes up, a
+  # step at a time, as far as a diver can still turn round in.
+  def closing(gallery, world_x)
+    return 0 unless gallery[:dead_end] && !gallery[:dome]
+
+    left = gallery[:to] - World::COLUMN_WIDTH - world_x
+    return 0 if left >= DEAD_END
+
+    room = gallery[:ceiling] - gallery[:floor] - MIN_GAP
+    return 0 if room <= 0
+
+    step = 3 - left.idiv(DEAD_END.idiv(4)) # 0 at the start of it, 3 at the very end
+    step8(room * (step + 1) / 8.0)
   end
 
   # Where the upper passages run. Rolled from the home sector, then *fitted*: a
@@ -370,6 +783,7 @@ class IslandWorld
         next if to - from < GALLERY_MIN
         next if list.any? { |g| g[:to] + GALLERY_GAP > from && g[:from] - GALLERY_GAP < to }
         next if shafts_hit_a_chamber?(from, to, roll[:dead_end])
+        next if blue_hole && from - GALLERY_GAP < blue_hole[:to] && to + GALLERY_GAP > blue_hole[:from]
 
         fitted = fit_gallery(from, to, roll[:dead_end])
         list << fitted if fitted
@@ -422,12 +836,33 @@ class IslandWorld
   # Air sits in two kinds of place: the domes along the corridor, and under the
   # raised roof at the end of a dead-end gallery — the reward for going up.
   def air_rects
-    rects = chambers.map { |c| chamber_air(c) }
+    rects = chambers.flat_map { |c| chamber_air(c) }
     galleries.each do |gallery|
       next unless gallery[:dome]
 
-      rects << clip_air(gallery[:to] - DOME_SPAN, gallery[:to],
-                        gallery[:ceiling] + GALLERY_RISE)
+      rects.concat(air_under(gallery[:to] - DOME_SPAN, gallery[:to],
+                             gallery[:ceiling] + GALLERY_RISE - AIR_DEPTH) do |x|
+                     gallery_ceiling_at(gallery, x)
+                   end)
+    end
+    rects
+  end
+
+  # The air under an arched roof: everything between the water standing in
+  # there and the rock, a rect for each stretch of roof at one height. The
+  # block gives the roof at a world x.
+  def air_under(from_x, to_x, line)
+    rects = []
+    start = from_x
+    x = from_x
+    while x < to_x
+      roof = yield(x)
+      nxt = x + World::COLUMN_WIDTH
+      if nxt >= to_x || yield(nxt) != roof
+        rects << clip_air(start, nxt, line, roof - line)
+        start = nxt
+      end
+      x = nxt
     end
     rects.compact
   end
@@ -522,9 +957,12 @@ class IslandWorld
     tunnel_height_at(world_x(col))
   end
 
+  # Read at the terrace: the roof is cut in ledges, the way the sand under it
+  # is. It was a smooth wave, a pixel different in every column.
   def tunnel_height_at(world_x)
-    (TUNNEL_MIN +
-      (TUNNEL_MAX - TUNNEL_MIN) * Noise.value(world_x, TUNNEL_WAVE, TUNNEL_SEED)).to_i
+    terrace = WorldGenerator.terrace_start(world_x)
+    wave = TUNNEL_MIN + (TUNNEL_MAX - TUNNEL_MIN) * Noise.value(terrace, TUNNEL_WAVE, TUNNEL_SEED)
+    step8(wave + tooth(terrace))
   end
 
   def island_column?(col)
@@ -575,8 +1013,22 @@ class IslandWorld
     return market_top if market_ground?(world_x)
 
     x = WorldGenerator.terrace_start(world_x)
-    t = span_t_at(x)
-    y = raw_crown_at(x)
+    y = walkable_crown[x] || shaped_crown(x)
+    # Read at the true x, not the terrace's: market_ground? is, and a skirt that
+    # disagreed with the flat about where the flat ends left the 78 px step
+    # standing in the terrace that straddles the edge.
+    y = market_skirt(world_x, y)
+    y = WATERLINE_Y + CROWN_MAX if y > WATERLINE_Y + CROWN_MAX
+    y
+  end
+
+  # The crown of a terrace as its form shapes it, before anything is done
+  # about whether it can be walked.
+  def shaped_crown(terrace_x)
+    t = span_t_at(terrace_x)
+    return strait_floor_at(terrace_x) if strait_at?(t)
+
+    y = raw_crown_at(terrace_x)
     if sand_side?(t)
       # A rock coast's lowest rock stands SHORE_LIP proud of the water, which
       # from floating is a step far past a stride — that is what makes it a wall.
@@ -585,13 +1037,49 @@ class IslandWorld
       y -= SHORE_LIP + BEACH_TOE
       y = shelf_ceiling if !crossable? && y > shelf_ceiling
     end
-    y = (y / CROWN_STEP).floor * CROWN_STEP
-    # Read at the true x, not the terrace's: market_ground? is, and a skirt that
-    # disagreed with the flat about where the flat ends left the 78 px step
-    # standing in the terrace that straddles the edge.
-    y = market_skirt(world_x, y)
-    y = WATERLINE_Y + CROWN_MAX if y > WATERLINE_Y + CROWN_MAX
-    y
+    (y / CROWN_STEP).floor * CROWN_STEP
+  end
+
+  WADE_STEP = 48 # the most one terrace of a beach may stand over the next: his stride
+
+  # Every terrace of sand, held to what can be walked: none more than a stride
+  # above the one beside it, either way. Keyed by where the terrace starts.
+  #
+  # That no beach dropped him down a step he could not climb back up was true
+  # of the ridge, by the numbers it happened to be built from, and it was only
+  # ever checked. A table's ends and a strait's banks are steeper than a
+  # ridge's shore, so it is made true here instead: each run of sand is walked
+  # once each way and whatever stands too high over its neighbour is taken down
+  # to a stride above it. Rock is left alone — a cliff is supposed to be one.
+  def walkable_crown
+    @walkable_crown ||= begin
+      held = {}
+      run = []
+      x = WorldGenerator.terrace_start(first_x)
+      while beach? && x < last_x
+        if sand_side?(span_t_at(x))
+          run << [x, shaped_crown(x)]
+        else
+          hold_to_a_stride(run, held)
+          run = []
+        end
+        x += WorldGenerator.terrace_width(x)
+      end
+      hold_to_a_stride(run, held)
+      held
+    end
+  end
+
+  def hold_to_a_stride(run, held)
+    (1...run.length).each do |i|
+      most = run[i - 1][1] + WADE_STEP
+      run[i][1] = most if run[i][1] > most
+    end
+    (run.length - 2).downto(0) do |i|
+      most = run[i + 1][1] + WADE_STEP
+      run[i][1] = most if run[i][1] > most
+    end
+    run.each { |terrace_x, y| held[terrace_x] = y }
   end
 
   # The ground stepping down off the market terrace.
@@ -634,15 +1122,151 @@ class IslandWorld
   # on its own.
   def raw_crown_at(world_x)
     x = WorldGenerator.terrace_start(world_x)
-    shape = 0.45 +
-            Noise.value(x, 320, SHAPE_SEED) * 0.45 +
-            Noise.value(x, 110, SHAPE_SEED + 3) * 0.15
-    WATERLINE_Y + SHORE_LIP + peak * envelope(span_t_at(x)) * shape
+    shape = if form == :table
+              # A table has had its summits and saddles planed off it.
+              0.76 + Noise.value(x, 320, SHAPE_SEED) * 0.1
+            else
+              0.45 +
+                Noise.value(x, 320, SHAPE_SEED) * 0.45 +
+                Noise.value(x, 110, SHAPE_SEED + 3) * 0.15
+            end
+    WATERLINE_Y + SHORE_LIP + peak * FORM_HEIGHT[form] * envelope(span_t_at(x)) * shape
   end
 
-  # Steep at the shore, broad up top.
+  FORM_HEIGHT = { ridge: 1.0, horn: 1.1, table: 1.0, twin: 1.0, stacks: 0.7 }.freeze
+  STRAIT_BANK = 0.11  # share of the island over which the rock climbs out of a strait
+  STRAIT_DEPTH = 128  # px of water in a strait at the least; up to 32 more
+  STRAIT_SHOAL = 32   # ... and at its banks
+  HOLE_W = 96         # px across a blue hole at its narrowest
+  HOLE_FUNNEL = 128   # ... and the widest its funnel reaches to either side
+
+  # How much of its height the island has this far along it, 0..1: its
+  # silhouette before the noise. Steep at the shore and broad up top for a
+  # ridge; the other forms each bend that their own way, and a strait cuts it
+  # down to nothing.
   def envelope(t)
-    Math.sin(Math::PI * t)**0.55
+    arch = case form
+           when :horn
+             # The summit pulled to one side: where sin peaks, t**k is a half.
+             Math.sin(Math::PI * t**(@horn_west ? 0.55 : 1.9))**0.9
+           when :table
+             steep = Math.sin(Math::PI * t) * 2.6
+             (steep > 1.0 ? 1.0 : steep)**0.6
+           when :stacks
+             # Low, and as tall at the ends of the row as in the middle of it:
+             # on a ridge's curve the outer two never broke the surface.
+             steep = Math.sin(Math::PI * t) * 3.2
+             (steep > 1.0 ? 1.0 : steep)**0.6
+           else
+             Math.sin(Math::PI * t)**0.55
+           end
+    arch * out_of_the_strait(t)
+  end
+
+  # Where the water lies across the island: [middle, half-width], as shares of
+  # its span.
+  def straits
+    @straits ||= case form
+                 when :twin then [[@strait_at, @strait_half]]
+                 when :stacks
+                   shift = (@strait_at - 0.5) * 0.3
+                   [[0.31 + shift, 0.035], [0.67 + shift, 0.04]]
+                 else []
+                 end
+  end
+
+  def strait_at?(t)
+    straits.any? { |at, half| (t - at).abs <= half }
+  end
+
+  # 0 in a strait, 1 well clear of one, and the bank between.
+  def out_of_the_strait(t)
+    least = 1.0
+    straits.each do |at, half|
+      clear = ((t - at).abs - half) / STRAIT_BANK
+      return 0.0 if clear <= 0.0
+      next if clear >= 1.0
+
+      bank = Math.sin(Math::PI / 2 * clear)**0.55
+      least = bank if bank < least
+    end
+    least
+  end
+
+  # The bottom of a strait: the island's own rock, a little under the water.
+  def strait_floor_at(terrace_x)
+    # A bowl: deepest in the middle and shoaling toward either bank, so the
+    # banks are not two walls standing in a trough. And a slow roll over that,
+    # not a roll of the dice per terrace — that came out as battlements.
+    t = span_t_at(terrace_x)
+    at, half = straits.min_by { |middle, _| (t - middle).abs }
+    across = 1.0 - ((t - at).abs / half)
+    across = 0.0 if across < 0.0
+    bowl = Math.sin(Math::PI / 2 * across)**0.6
+    deep = STRAIT_DEPTH - STRAIT_SHOAL + Noise.value(terrace_x, 180, RELIEF_SEED + 16) * 40
+    WATERLINE_Y - STRAIT_SHOAL - step8(deep * bowl)
+  end
+
+  # Under a strait on a beach island the floor is sand: a lagoon.
+  def lagoon_sand?(world_x, crown)
+    return false if crown > WATERLINE_Y
+
+    # Not down the throat of a blue hole: sand does not lie on a wall.
+    hole = blue_hole
+    return false if hole && world_x > hole[:from] - HOLE_FUNNEL && world_x < hole[:to] + HOLE_FUNNEL
+
+    t = span_t_at(WorldGenerator.terrace_start(world_x))
+    strait_at?(t) && sand_side?(t)
+  end
+
+  # A hole through the floor of a twin's strait, straight down into the tunnel
+  # — where one fits. It may not come down through a chamber (the air would be
+  # gone) or anywhere its funnel would reach one, so it is tried in the middle
+  # of the strait and then toward either bank, and where none of the three is
+  # clear the strait simply has a floor.
+  def blue_hole
+    return @blue_hole if @hole_sought
+
+    @hole_sought = true
+    @blue_hole = nil
+    return nil unless form == :twin && @holed
+
+    at, half = straits.first
+    [0.0, -0.55, 0.55].each do |lean|
+      from = snap(first_x + (span * (at + half * lean)).to_i) - HOLE_W / 2
+      to = from + HOLE_W
+      keep = HOLE_FUNNEL + APRON
+      next if chambers.any? { |c| c[:to] + keep > from && c[:from] - keep < to }
+      next unless strait_at?(span_t_at(from)) && strait_at?(span_t_at(to))
+
+      @blue_hole = { from: from, to: to }
+      break
+    end
+    @blue_hole
+  end
+
+  def blue_hole_at?(world_x)
+    hole = blue_hole
+    !hole.nil? && world_x >= hole[:from] && world_x < hole[:to]
+  end
+
+  # The rock round a blue hole: thinner toward it from above and from below,
+  # so it is a funnel both ways and not a bore. Only the strait's own floor is
+  # taken down — never a bank, which somebody may be standing on.
+  def beside_the_hole(ceiling, crown, world_x)
+    hole = blue_hole
+    return [ceiling, crown] unless hole
+
+    west = world_x < hole[:from]
+    distance = west ? hole[:from] - world_x : world_x - hole[:to] + World::COLUMN_WIDTH
+    width = slope_width(crown - ceiling, NOSE)
+    width = HOLE_FUNNEL if width > HOLE_FUNNEL
+    return [ceiling, crown] if distance > width
+
+    bite = slope_share(distance - World::COLUMN_WIDTH, width, west ? hole[:from] : hole[:to], 17)
+    thick = crown - ceiling
+    lowered = strait_at?(span_t_at(WorldGenerator.terrace_start(world_x))) ? crown - step8(thick * bite * 0.5) : crown
+    [ceiling + step8(thick * bite * 0.5), lowered]
   end
 
   def world_x(col)
@@ -659,7 +1283,19 @@ class IslandWorld
       mid = (from + to).idiv(2)
       { from: from, to: to,
         ceiling: tunnel_floor_y_at(mid) + tunnel_height_at(mid) + DOME_RISE }
+    end.select { |chamber| roofed?(chamber) }
+  end
+
+  # A dome needs rock over it to hold its air down. Under a strait, in a
+  # shallow sea, there may not be enough — and then there is no chamber there.
+  def roofed?(chamber)
+    x = chamber[:from] - APRON
+    while x < chamber[:to] + APRON
+      return false if crown_y_at(x) < chamber[:ceiling] + SKIN
+
+      x += World::COLUMN_WIDTH
     end
+    true
   end
 
   def chamber_spots
@@ -669,8 +1305,8 @@ class IslandWorld
   end
 
   def chamber_ceiling_at(world_x)
-    chamber = chambers.find { |c| world_x >= c[:from] && world_x < c[:to] }
-    chamber && chamber[:ceiling]
+    chamber = chamber_at(world_x)
+    chamber && arch(chamber[:ceiling], chamber[:from], chamber[:to], world_x)
   end
 
   # The air trapped under a dome: from the water surface inside the chamber up to
@@ -678,17 +1314,19 @@ class IslandWorld
   # one-way trip. Clipped to the segment being built, so a chamber straddling a
   # border becomes a piece of air in each.
   def chamber_air(chamber)
-    clip_air(chamber[:from], chamber[:to], chamber[:ceiling])
+    air_under(chamber[:from], chamber[:to], chamber[:ceiling] - AIR_DEPTH) do |x|
+      chamber_ceiling_at(x)
+    end
   end
 
-  # A rect of air under a roof, clipped to the segment being built — a chamber
-  # straddling a border becomes a piece of air in each.
-  def clip_air(from_x, to_x, ceiling)
+  # A rect of air standing on the water at `line`, clipped to the segment being
+  # built — a chamber straddling a border becomes a piece of air in each.
+  def clip_air(from_x, to_x, line, height)
     from = from_x < segment_x ? segment_x : from_x
     to = to_x > segment_x + SCREEN_WIDTH ? segment_x + SCREEN_WIDTH : to_x
     return nil if to <= from
 
-    { x: from - segment_x, y: ceiling - AIR_DEPTH, w: to - from, h: AIR_DEPTH }
+    { x: from - segment_x, y: line, w: to - from, h: height }
   end
 
   def snap(world_x)
@@ -716,8 +1354,10 @@ class IslandWorld
   # The sea floor's own decorations survive outside the island (the ones inside
   # would now sit in solid rock); everything else grows on top of it.
   def decorations(roof)
-    @world.decorations.reject { |d| island_column?(d[:x].idiv(World::COLUMN_WIDTH)) } +
-      plants(roof) + flag(roof) + gulls
+    @world.decorations.reject do |d|
+      col = d[:x].idiv(World::COLUMN_WIDTH)
+      island_column?(col) || foot_columns.key?(col) # under the foot there is a tunnel's mouth
+    end + plants(roof) + flag(roof) + gulls
   end
 
   # Plants stand on the plateaus, spaced out along them. Placing them at fixed
@@ -726,7 +1366,9 @@ class IslandWorld
   def plants(roof)
     items = []
     plateaus(roof).each do |flat|
-      next if flat[:y] <= WATERLINE_Y # a beach's approach is under water: nothing grows there
+      # A beach's approach is under water, and so is a strait: nothing grows
+      # there — and over a blue hole there is no ground at all.
+      next if flat[:y].nil? || flat[:y] <= WATERLINE_Y
 
       ground = flat[:width] * World::COLUMN_WIDTH
       slots = ground.idiv(PLANT_SPACING)

@@ -117,7 +117,7 @@ class SceneryTests
     named = Game::SKY_NAMES.map { |name| "sprites/scenery/sky_#{name}.png" }
     named += Game::CLOUDS.map { |cloud| "sprites/scenery/#{cloud[0]}.png" }
     named += Game::RIDGES.values.map { |kind| "sprites/scenery/ridge_#{kind}.png" }
-    named += %w[sun moon rays motes seam sand rock face turf swell fog surface].map { |name| "sprites/scenery/#{name}.png" }
+    named += %w[sun moon rays motes seam curtain sand rock face turf swell fog surface].map { |name| "sprites/scenery/#{name}.png" }
 
     named.uniq.each do |path|
       assert.true! !args.gtk.stat_file(path).nil?, "#{path} is missing — run tools/make_scenery_sprites.rb"
