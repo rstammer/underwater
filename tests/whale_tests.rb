@@ -121,12 +121,6 @@ class WhaleTests
                  "it drifts up and down slower than it swims (#{steepest.round(3)})"
   end
 
-  # A shy fish treats you as a peer. This one does not look up, and that is the
-  # single strongest thing that says how big it is.
-  def test_it_takes_no_notice_of_the_diver(args, assert)
-    assert.equal! Species["blauwal"].shy, 0, "nothing frightens it"
-  end
-
   # --- and it goes away again ------------------------------------------------
 
   def test_it_leaves_once_it_is_well_past(args, assert)

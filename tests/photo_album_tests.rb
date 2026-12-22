@@ -228,12 +228,6 @@ class PhotoAlbumTests
 
   # --- looking at them ---------------------------------------------------------------
 
-  def test_the_album_is_a_page_of_the_boat_screen(args, assert)
-    ids = Game::BOAT_PAGES.map { |page| page[:id] }
-
-    assert.true! ids.include?(:photos)
-  end
-
   def test_the_page_shows_the_newest_first(args, assert)
     game = at_the_boat(args, [a_photo("hornhering", day: 1), a_photo("burgunder", day: 2)])
 

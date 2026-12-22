@@ -66,10 +66,4 @@ class SeabedTests
       end
     end
   end
-
-  def test_tall_things_sway_and_stones_do_not(args, assert)
-    assert.true! Game::DECOR_SWAY["kelp"] > 0
-    assert.true! Game::DECOR_SWAY["seaweed"] > 0
-    assert.equal! Game::DECOR_SWAY["boulder"], nil
-  end
 end

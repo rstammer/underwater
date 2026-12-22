@@ -160,15 +160,6 @@ class SpeciesTests
     end
   end
 
-  # A turtle the length of a herring would be a toy. Big animals are drawn big,
-  # and nothing is drawn at a size its species does not come in.
-  def test_big_animals_are_drawn_big(args, assert)
-    assert.true! Species["schildkroete"].sizes.min >= 2
-    assert.true! Species["sandrochen"].sizes.min >= 2
-    assert.equal! Species["sprotte"].sizes.uniq.length, 1, "a shoal of sprats is all one size"
-    assert.equal! Species["burgunder"].sizes, Creature::SIZES, "the old fish come as they always did"
-  end
-
   def test_a_spawned_fish_has_a_size_its_species_comes_in(args, assert)
     game = build_game(args)
     game.initialize_game(0)

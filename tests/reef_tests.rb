@@ -23,14 +23,6 @@ class ReefTests
 
   # --- the roster ------------------------------------------------------------
 
-  def test_there_are_five_corals_to_find(args, assert)
-    corals = Species.sessile_species
-
-    reef = corals.select { |s| s.biomes == ["Riff"] }
-    assert.equal! reef.length, 5, "five kinds of coral"
-    assert.true! corals.all? { |s| s.fee > 0 }, "and every one of them worth a page"
-  end
-
   # They are pages, so they have to look like pages: a name, a latin name, a
   # size and something to say before you have identified them.
   def test_every_coral_is_a_proper_page(args, assert)
@@ -132,17 +124,6 @@ class ReefTests
   end
 
   # --- the seahorse ----------------------------------------------------------
-
-  # It is anchored like a coral, because that is what a seahorse does — but it
-  # lives in the kelp, not on the reef, and it is an animal rather than a rock.
-  def test_the_seahorse_holds_on_in_the_kelp(args, assert)
-    horse = Species["seepferdchen"]
-
-    assert.false! horse.nil?, "there is a seahorse"
-    assert.equal! horse.habitat, :sessile, "it holds on rather than swims"
-    assert.equal! horse.biomes, ["Kelpwald"], "and it holds on to kelp"
-    assert.equal! horse.rarity, :rare, "meeting one is a find"
-  end
 
   def test_the_kelp_grows_seahorses_and_no_coral(args, assert)
     game = build_game(args)

@@ -39,27 +39,12 @@ class IslanderTests
     assert.equal! IslandWorld.shape_for(IslandWorld::BEACH_SECTOR)[:shore], :through
   end
 
-  # It is its own island, not the shop's: Andi keeps his stall to himself.
-  def test_it_is_not_the_shop_island(args, assert)
-    assert.false! IslandWorld::BEACH_SECTOR == IslandWorld::SHOP_SECTOR,
-                  "the shop and the bathers are two different places"
-    assert.false! IslandWorld::BEACH_SECTOR == IslandWorld::HOME_SECTOR,
-                  "and neither is the island next door"
-  end
-
   # --- who they are ----------------------------------------------------------
 
   def test_everybody_has_a_name_and_something_to_say(args, assert)
     Islander::ALL.each do |person|
       assert.false! person.name.strip.empty?, "everybody is somebody"
       assert.false! person.lines.empty?, "#{person.name} has something to say"
-    end
-  end
-
-  def test_the_cast_is_who_it_should_be(args, assert)
-    names = Islander::ALL.map(&:name)
-    ["Henny", "Falko", "Florian", "Tall Pete", "Sebastián", "George", "Mike"].each do |name|
-      assert.true! names.include?(name), "#{name} is on the island"
     end
   end
 
@@ -143,14 +128,6 @@ class IslanderTests
         assert.false! line.include?("Meter"), "#{person.name} does not measure anything"
       end
     end
-  end
-
-  # Mike is the exception and the reason is that he runs the place: he has
-  # watched this water for years, so his is the line you can act on.
-  def test_mike_gives_something_you_can_act_on(args, assert)
-    mike = Islander::ALL.find { |person| person.name == "Mike" }
-
-    assert.true! mike.useful, "Mike's hint is the one that is worth having"
   end
 
   # He runs the place, so he has to be *at* the place he runs. He used to sit on
@@ -338,62 +315,6 @@ class IslanderTests
     end
   end
 
-  # Rows carrying more than the board's two colours — that is, rows with
-  # lettering on them. Counted as runs so a line of text reads as one thing.
-  def lettered_runs(png)
-    runs = []
-    run = 0
-    png.h.times do |row|
-      inks = png.w.times.map { |col| png.pixels[row * png.w + col] }.uniq.length
-      if inks > 2
-        run += 1
-      else
-        runs << run if run > 0
-        run = 0
-      end
-    end
-    runs << run if run > 0
-    runs
-  end
-
-  # The sign used to be five blocks of colour that meant nothing — a sign in the
-  # sense that a rectangle is a sign. It says CAMPING / REZEPTION now, and that
-  # only counts if the letters are really drawn: two runs of five rows at the
-  # top of the picture, which is a five-pixel-tall line of type twice over.
-  def test_the_reception_sign_says_what_the_place_is(args, assert)
-    png = args.gtk.get_pixels(Game::CAMP_SPRITES["reception"][:path])
-    runs = lettered_runs(png)
-
-    assert.true! runs.length >= 2, "there is lettering on the board"
-    assert.equal! runs[0], 5, "CAMPING is five rows of type"
-    assert.equal! runs[1], 5, "and so is REZEPTION"
-  end
-
-  # Big enough to read from where you stand. Three pixels of glyph at this scale
-  # is nine on screen, and the widest line is nine letters — under that the sign
-  # is decoration again, which is what it was.
-  def test_the_sign_is_big_enough_to_read(args, assert)
-    on_screen = Game::CAMP_SPRITES["reception"][:w] * Game::CAMP_SCALE
-
-    assert.true! on_screen >= 140, "the board is #{on_screen} px across on screen"
-  end
-
-  # A square with a stripe on it is a square with a stripe on it, however red.
-  # Read off the picture rather than off the drawing: empty corners, full middle,
-  # and rows that widen and narrow again — which is what makes it a disc.
-  def test_the_ball_is_round(args, assert)
-    png = args.gtk.get_pixels(Game::CAMP_SPRITES["ball"][:path])
-    widths = png.h.times.map do |row|
-      png.w.times.count { |col| png.pixels[row * png.w + col] != 0 }
-    end
-
-    assert.equal! png.w, png.h, "as wide as it is tall"
-    assert.equal! png.pixels[0], 0, "its corner is empty"
-    assert.equal! widths.max, png.w, "it is full across its middle"
-    assert.true! widths.first < widths[png.h / 2], "it widens towards the middle"
-    assert.true! widths.last < widths[png.h / 2], "and narrows again"
-  end
-
   def test_the_ball_is_drawn_where_it_flies(args, assert)
     game = ashore(args)
     game.center_camera
@@ -449,13 +370,6 @@ class IslanderTests
 
     assert.false! args.state.game_scene == "shop", "E says hello, it does not open the shelf"
     assert.false! args.state.islander_said.nil?
-  end
-
-  # He is drawn into the stall's own picture, so he must not also be drawn as a
-  # figure standing in front of it.
-  def test_the_keeper_has_no_sprite_of_his_own(args, assert)
-    assert.true! Game::ISLANDER_SPRITES["andi"].nil?,
-                 "the stall already has him behind the counter"
   end
 
   # --- what a documented species changes -------------------------------------

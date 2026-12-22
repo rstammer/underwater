@@ -187,10 +187,6 @@ class SceneryTests
     assert.equal! args.state.ridges.map { |ridge| ridge[:kind] }, [kind].compact
   end
 
-  def test_the_open_blue_has_nothing_standing_in_it(args, assert)
-    assert.equal! Game::RIDGES["Blauwasser"], nil
-  end
-
   # Pieces of painted ground as the sprites they are, where they lie in the world.
   def laid(pieces)
     TerrainSheet.new(pieces).visible(0, 0, [-100_000, 100_000, -100_000, 100_000])

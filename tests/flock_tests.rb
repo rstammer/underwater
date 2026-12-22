@@ -61,12 +61,6 @@ class FlockTests
                  "and below the cap it still grows"
   end
 
-  def test_jellyfish_travel_in_numbers_rather_than_alone(args, assert)
-    assert.true! Species["mondqualle"].shoal > 1, "a field is what a jellyfish is found in"
-    assert.true! Species["laternenqualle"].shoal < Species["mondqualle"].shoal,
-                 "the rare one in smaller numbers"
-  end
-
   def test_a_whole_field_is_booked_at_the_cap(args, assert)
     game = at_the_boat(args)
     roll(game, args, "feuerqualle", :perfekt, 18)

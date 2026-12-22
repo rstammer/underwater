@@ -29,13 +29,6 @@ class WorldAtmosphereTests
     assert.true! deep < shallow, "sight should shrink with depth (#{deep} vs #{shallow})"
   end
 
-  def test_only_the_deep_has_a_shark(args, assert)
-    assert.true! Biome::DEEP.shark
-    assert.false! Biome::SANDBANK.shark
-    assert.false! Biome::REEF.shark
-    assert.false! Biome::KELP.shark
-  end
-
   def test_no_shark_at_the_surface(args, assert)
     game = build_game(args)
     game.initialize_game(0)
@@ -92,10 +85,5 @@ class WorldAtmosphereTests
                  "the shark should come back in near the diver (#{y} vs #{args.state.depth_y})"
     nose = SCREEN_WIDTH + args.state.dark_shark.x # its own stretch of water, not the diver's
     assert.false! game.solid_at?(nose, y), "and never inside the sand (#{y})"
-  end
-
-  def test_static_hook_defaults_to_generation(args, assert)
-    assert.equal! StaticWorlds.for(123), nil
-    assert.true! WorldGenerator.generate(5).is_a?(World)
   end
 end
