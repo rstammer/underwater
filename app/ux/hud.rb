@@ -56,7 +56,6 @@ class Game
     lines.reject { |line| taken.include?(line[:slot]) } + framing_hints
   end
 
-  ASSIGNMENT_INK = [190, 206, 226]
   ASSIGNMENT_DONE_INK = [156, 226, 150]
   ASSIGNMENT_NEW_INK = [255, 214, 120]
   ASSIGNMENT_NOTE_TICKS = 420 # seven seconds of being the news of the morning

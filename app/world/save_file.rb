@@ -19,12 +19,6 @@ class SaveFile
   # be adopted into slot one on the first run (Game#adopt_legacy_book); nothing
   # writes to it any more.
   PATH = "artenbuch.txt"
-  # Five books, at names that are known rather than discovered. Listing a
-  # directory is not something to lean on in the browser build, where this all
-  # lives in the IndexedDB — and an index file saying which slots exist is one
-  # more thing that can drift from the truth. A slot that reads back empty is an
-  # empty slot, and that is the whole of it.
-  SLOTS = 5
 
   def self.path_for(slot)
     "book_#{slot}.txt"

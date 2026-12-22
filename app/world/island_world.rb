@@ -952,13 +952,9 @@ class IslandWorld
   end
 
   # How much clear water the corridor has here — it squeezes down to a crawl in
-  # places and opens into halls in others.
-  def tunnel_height(col)
-    tunnel_height_at(world_x(col))
-  end
-
-  # Read at the terrace: the roof is cut in ledges, the way the sand under it
-  # is. It was a smooth wave, a pixel different in every column.
+  # places and opens into halls in others. Read at the terrace: the roof is cut
+  # in ledges, the way the sand under it is. It was a smooth wave, a pixel
+  # different in every column.
   def tunnel_height_at(world_x)
     terrace = WorldGenerator.terrace_start(world_x)
     wave = TUNNEL_MIN + (TUNNEL_MAX - TUNNEL_MIN) * Noise.value(terrace, TUNNEL_WAVE, TUNNEL_SEED)
@@ -976,19 +972,6 @@ class IslandWorld
     return 1.0 if t > 1.0
 
     t
-  end
-
-  def span_t(col)
-    span_t_at(world_x(col))
-  end
-
-  # The skyline. An envelope pins the rock down to the water at both ends —
-  # steeply, so the island has flanks rather than being a dome — while noise
-  # sampled from the world position gives it summits, shoulders and saddles of
-  # its own. It is all read at the terrace a column belongs to, so the profile
-  # steps in plateaus of varying width instead of curving.
-  def crown_y(col)
-    crown_y_at(world_x(col))
   end
 
   # How much level ground the shop's island keeps around its middle, and how
@@ -1009,6 +992,11 @@ class IslandWorld
     WATERLINE_Y + MARKET_RISE
   end
 
+  # The skyline. An envelope pins the rock down to the water at both ends —
+  # steeply, so the island has flanks rather than being a dome — while noise
+  # sampled from the world position gives it summits, shoulders and saddles of
+  # its own. It is all read at the terrace a column belongs to, so the profile
+  # steps in plateaus of varying width instead of curving.
   def crown_y_at(world_x)
     return market_top if market_ground?(world_x)
 

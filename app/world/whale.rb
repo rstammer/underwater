@@ -31,7 +31,6 @@ class Game
   WHALE_CLEARANCE = 120   # water it keeps between itself and the sand
   WHALE_EASE = 0.02       # how softly it settles onto its line — see move_whale
   WHALE_CHANCE = 900      # one tick in this many, in its own water, brings one along
-  WHALE_NOTE_TICKS = 220
   WHALE_SIGHT = 700       # px of clear water it wants ahead of its nose
   WHALE_SIGHT_STEP = 32   # ... looked at this often along the way
   WHALE_LOOK_EVERY = 15   # ticks between looks. It does 7 px in that time
@@ -184,11 +183,6 @@ class Game
     return if (whale.x - state.diver_global_x).abs > SCREEN_WIDTH
 
     whale.noted = true
-    state.whale_note_at = Kernel.tick_count
-  end
-
-  def whale_note_visible?
-    state.whale_note_at && Kernel.tick_count - state.whale_note_at < WHALE_NOTE_TICKS
   end
 
   # Its body as a rect in world coordinates, for the camera to find it by.

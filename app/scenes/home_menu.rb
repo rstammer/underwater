@@ -80,14 +80,6 @@ class Game
     state.boat_page == :hold
   end
 
-  def log_page?
-    state.boat_page == :log
-  end
-
-  def kit_page?
-    state.boat_page == :kit
-  end
-
   # --- the frame ------------------------------------------------------------
 
   def menu_left
@@ -362,7 +354,6 @@ class Game
 
   KIT_ROW_H = 74
 
-  ASSIGNMENT_DONE_INK = [156, 226, 150]
   ASSIGNMENT_READY_INK = [255, 214, 120]
 
   # Where the job stands, in one line. Lives here rather than in the briefing

@@ -13,7 +13,6 @@ class Game
   FLOOR_FILL_DEPTH = 1120 # how far down a sand column is filled — a screen height plus slack
 
   GREEN = [96, 146, 74]       # the green cap on rock that stands well out of the water
-  GREEN_CAP = 10              # how thick that band of grass is
   TURF_CAP = 28               # the turf picture: blades, the band, roots thinning out
   TURF_BLADES = 8             # ... of which this much stands up past the rock's edge
   BEACH_LIP = [250, 234, 190] # the dry top of a beach, a shade lighter than its body
@@ -293,20 +292,6 @@ class Game
     fade = (below - WATER_TWILIGHT) / (WATER_ABYSS - WATER_TWILIGHT).to_f
     fade = 1.0 if fade > 1.0
     1.0 - ABYSS_DIM * fade
-  end
-
-  # The biome's water colour at a world y: its bright top near the surface
-  # blending into its deep tone, then dimmed further down toward the abyss.
-  def water_color_at(world_y, biome)
-    top = biome.water_top
-    bottom = biome.water_bottom
-    below = WATERLINE_Y - world_y
-    below = 0 if below < 0
-    t = below / WATER_TWILIGHT.to_f
-    t = 1.0 if t > 1.0
-    dim = light_at(world_y)
-
-    (0..2).map { |i| ((bottom[i] + (top[i] - bottom[i]) * (1.0 - t)) * dim).to_i }
   end
 
   # The sea floor, drawn as terraces: adjacent columns of the same height become

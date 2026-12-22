@@ -34,7 +34,6 @@ module WreckWorld
   # The stem: the last few columns of the bow stand *above* the deck line, the
   # way an old ship's does. This is the single most recognisable thing about the
   # silhouette — a hull that stops flush at the deck is a barge.
-  STEM = 5               # columns of raised stem at the very bow
   STEM_RISE = 74         # how far it stands over the deck
   # The quarterdeck aft, raised over the main deck.
   QUARTER_FROM = 116
