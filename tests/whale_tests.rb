@@ -152,34 +152,6 @@ class WhaleTests
     assert.equal! game.photo_reach(Species["burgunder"]), Game::PHOTO_REACH, "and a fish does not"
   end
 
-  def test_close_is_still_sharp_just_further_away(args, assert)
-    game = blue_water(args)
-    whale = Species["blauwal"]
-
-    assert.equal! game.photo_quality(Game::PHOTO_CLOSE * 3, whale), :perfekt
-    assert.equal! game.photo_quality(Game::PHOTO_CLOSE * 3, Species["burgunder"]), :unscharf
-  end
-
-  # The viewfinder and the shutter must grade the same frame the same way. They
-  # did not: the HUD asked photo_quality without the species, so it judged a
-  # whale by a sardine's distances — it read "unscharf" over a shot that came
-  # out perfect, and ran improves? on that wrong grade.
-  def test_the_viewfinder_grades_it_the_same_way_the_shutter_does(args, assert)
-    game = with_a_whale(args)
-    args.state.direction = :right
-    args.state.fish = []
-    args.state.crawlers = []
-    args.state.whale.x = args.state.diver_global_x + Game::PHOTO_CLOSE * 3
-    args.state.whale.y = args.state.depth_y
-
-    subject = game.photo_subject
-    assert.equal! subject[:species].key, "blauwal"
-    assert.equal! game.photo_quality(subject[:distance], subject[:species]), :perfekt
-
-    assert.true! game.photo_message[:text].include?("perfekt"),
-                 "and the viewfinder says so too: #{game.photo_message[:text]}"
-  end
-
   # It has to lose to the fish under your nose, or the whale two screens off
   # would be the subject for the whole of a dive.
   def test_a_fish_in_your_face_beats_a_whale_across_the_water(args, assert)

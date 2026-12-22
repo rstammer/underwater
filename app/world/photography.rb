@@ -12,8 +12,8 @@
 class Game
   FILM_MAX = 12       # frames on a roll; a fresh one comes with every developing
   PHOTO_REACH = 320   # px within which a creature is close enough to shoot at all
-  PHOTO_CLOSE = 90    # ... and this close for a perfect frame
-  PHOTO_MID = 190     # ... this close for a good one
+  PHOTO_CLOSE = 90    # ... and this close is right in front of the lens: nearer
+                      # than a shy fish lets him swim up to it
   PHOTO_BEHIND = 40   # slack behind him — a fish right at his shoulder still counts
   QUALITY_RANK = { unscharf: 1, gut: 2, perfekt: 3 }
   QUALITY_FACTOR = { unscharf: 0.5, gut: 1.0, perfekt: 1.6 }
@@ -156,31 +156,12 @@ class Game
     state.direction == :left ? ahead <= PHOTO_BEHIND : ahead >= -PHOTO_BEHIND
   end
 
-  # Close is sharp; thrashing along at sprint speed blurs whatever you got.
-  # Scaled by the animal, the same way the reach is: three hundred px from a
-  # whale is close, and three hundred px from a crab is a speck.
-  def photo_quality(distance, species = nil)
-    span = species ? photo_span_of(species) : 1.0
-    quality =
-      if distance <= PHOTO_CLOSE * span then :perfekt
-      elsif distance <= PHOTO_MID * span then :gut
-      else :unscharf
-      end
-    state.sprinting ? blurred(quality) : quality
-  end
-
-  # One rung down the ladder. It has two callers that mean different things —
-  # a shot taken at sprint speed is blurred, a group with a stray in it is
-  # merely a worse picture — so the movement has its own name and the blur keeps
-  # the one that says what happened.
+  # One rung down the ladder: a picture taken at sprint speed, a portrait with
+  # company in it, a school with a stray.
   def demote(quality)
     return :gut if quality == :perfekt
 
     :unscharf
-  end
-
-  def blurred(quality)
-    demote(quality)
   end
 
   # Take the picture, if there is film and something to shoot. Every picture

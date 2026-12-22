@@ -377,10 +377,13 @@ class Game
     ENOUGH_INK
   end
 
-  # With a creature in the lens, a line saying what it is worth and how the shot
-  # would come out — so getting closer is visibly worth it before you spend the
-  # frame.
-  # Once the shutter is down, the line stops talking about the nearest fish and
+  # With a creature in the lens, a line saying what it is and whether a picture
+  # of it is still worth having. It does not say how the picture would come
+  # out: that depends on what is in the frame, and there is no frame yet. It
+  # used to grade by distance here and by the crop once the frame was open, and
+  # a line that read "(perfekt)" changed its mind as the shutter went down.
+  #
+  # Once the mode is open, the line stops talking about the nearest fish and
   # starts talking about the picture — because that is what you are now doing.
   # It is also where the group shot becomes findable at all: without a count on
   # the screen, "two of them are in this" is something you would have to work out
@@ -398,25 +401,33 @@ class Game
     return nil unless subject
 
     species = subject[:species]
-    # With the species, the same as the shutter reads it. Without it the
-    # viewfinder judged a whale by a sardine's distances and said "unscharf"
-    # over a frame that would have come out perfect — and, worse, ran improves?
-    # on that wrong grade, so it could talk you out of a shot worth taking.
-    quality = photo_quality(subject[:distance], species)
     text =
       if state.film_left.zero?
         "Speicher voll — am Boot abladen"
-      elsif !improves?(species.key, quality)
-        # Nothing to gain here, so it says nothing about it: the name alone, in
-        # the colour that means "you have this". Being told off for swimming past
+      elsif better_to_be_had?(species)
+        "[ F ]  #{species_label(species)}"
+      else
+        # Nothing to gain, so it says nothing about it: the name alone, in the
+        # colour that means "you have this". Being told off for swimming past
         # something you already own gets old fast.
         species_label(species)
-      else
-        "[ F ]  #{species_label(species)}  (#{quality})"
       end
 
-    { text: assignment_mark(species, 1, quality) + text, slot: SLOT_PHOTO,
-      color: photo_ink(species, quality) }
+    { text: assignment_mark(species, 1, :gut) + text, slot: SLOT_PHOTO,
+      color: subject_ink(species) }
+  end
+
+  # Could a picture of this one still beat what is in the book and on the card?
+  # Asked of the best picture there is, since nothing is known yet about the one
+  # he would take.
+  def better_to_be_had?(species)
+    improves?(species.key, :perfekt)
+  end
+
+  def subject_ink(species)
+    return NEW_INK unless state.album[species.key]
+
+    better_to_be_had?(species) ? BETTER_INK : ENOUGH_INK
   end
 
   # What the keys do while the mode is open, because nothing else on the screen

@@ -79,25 +79,6 @@ class PhotographyTests
     assert.equal! game.photo_subject, nil, "out of range"
   end
 
-  def test_quality_comes_from_how_close_you_got(args, assert)
-    game = build_game(args)
-    game.initialize_game(0)
-
-    assert.equal! game.photo_quality(20), :perfekt
-    assert.equal! game.photo_quality(Game::PHOTO_MID - 10), :gut
-    assert.equal! game.photo_quality(Game::PHOTO_MID + 10), :unscharf
-  end
-
-  # Thrashing along at full speed blurs the shot.
-  def test_sprinting_costs_a_grade(args, assert)
-    game = build_game(args)
-    game.initialize_game(0)
-    args.state.sprinting = true
-
-    assert.equal! game.photo_quality(20), :gut, "a perfect frame comes out merely good"
-    assert.equal! game.photo_quality(Game::PHOTO_MID + 10), :unscharf, "and a poor one can't get worse"
-  end
-
   def test_taking_a_photo_spends_film_and_fills_the_roll(args, assert)
     game = diving_with_a_fish(args, species_key: "scalarus")
     before = args.state.film_left
@@ -464,6 +445,39 @@ class PhotographyTests
 
     args.state.album = { "burgunder" => :perfekt } # nothing left to gain
     assert.equal! fresh.photo_message[:color], Game::ENOUGH_INK, "no need to spend film"
+  end
+
+  # Before the frame is open the line names the animal and offers the key. It
+  # used to grade the picture as well — by how far away the fish was, while the
+  # frame grades by what is in it. So it said "(perfekt)", and the moment the
+  # shutter went down it said something else (issue #15).
+  def test_the_line_before_the_frame_promises_no_grade(args, assert)
+    [40, 150, 300].each do |away|
+      game = diving_with_a_fish(args, species_key: "burgunder", away: away)
+      args.state.album = { "burgunder" => :gut }
+
+      text = game.photo_message[:text]
+      Game::QUALITY_RANK.each_key do |grade|
+        assert.false! text.include?(grade.to_s), "#{away} px away it says: #{text}"
+      end
+      assert.equal! text, "[ F ]  Blauer Burgunder", "the key and the name, at any distance"
+    end
+  end
+
+  # What the colour can honestly say from here is what there is still to gain:
+  # whether a picture of this one could be better than the one he has. That is
+  # the same from across the water as from right in front of it.
+  def test_the_colour_before_the_frame_does_not_depend_on_how_near_he_is(args, assert)
+    [40, 300].each do |away|
+      game = diving_with_a_fish(args, species_key: "burgunder", away: away)
+
+      args.state.album = { "burgunder" => :gut }
+      assert.equal! game.photo_message[:color], Game::BETTER_INK, "#{away} px: a better one is to be had"
+
+      args.state.album = { "burgunder" => :perfekt }
+      assert.equal! game.photo_message[:color], Game::ENOUGH_INK, "#{away} px: nothing left to gain"
+      assert.equal! game.photo_message[:text], "Blauer Burgunder", "so no key is offered"
+    end
   end
 
   def test_the_shot_note_keeps_its_secret_too(args, assert)
