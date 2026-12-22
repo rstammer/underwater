@@ -20,9 +20,10 @@ jellyfish fields, a wreck, open blue water and the trenches under it, walkable
 islands with tunnel systems inside them, and a blue whale out in the clear
 water if you go looking. No two islands are one shape: ridges, horns, table
 mountains, rows of stacks, and twins with a lagoon between them — some of
-those with a hole in the lagoon's floor that goes straight down into the rock. Thirty-nine species live in it, each in its own sea
-and depth band — the rarest of them at or below what your suit is rated for, so
-the last pages of the book cost real risk.
+those with a hole in the lagoon's floor that goes straight down into the rock.
+Every species lives in its own sea and depth band — the rarest of them at or
+below what your suit is rated for, so the last pages of the book cost real
+risk.
 
 <img width="49%" alt="An island at noon: a beach, palms and trees over a rock face, and a stall with surfboards beside it" src="media/island.png"> <img width="49%" alt="The open sea at dusk, the sun low in an orange and violet sky and its light broken up on the water" src="media/evening.png">
 
@@ -169,9 +170,9 @@ bin/test                        # the whole suite
 bin/test tests/framing_tests.rb # one file
 ```
 
-About 1050 tests across 70 files, run headless in DragonRuby's own test runner.
-`bin/test` wraps it because `--test` always exits 0, which is no use to anyone
-who wants to know whether the tests passed.
+The tests run headless in DragonRuby's own test runner. `bin/test` wraps it
+because `--test` always exits 0, which is no use to anyone who wants to know
+whether the tests passed.
 
 The game rolls dice — where the islands lie, which fish turn up — so every
 test starts from a seed made of the run's seed and its own name
