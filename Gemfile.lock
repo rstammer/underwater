@@ -1,0 +1,17 @@
+GEM
+  remote: https://rubygems.org/
+  specs:
+    mutineer (1.12.0)
+
+PLATFORMS
+  arm64-darwin-23
+  ruby
+
+DEPENDENCIES
+  mutineer (~> 1.12)
+
+CHECKSUMS
+  mutineer (1.12.0) sha256=a6ca4af477c75880a064d0554cfe60df46b5869472b20d45340cf08f3e6bc74e
+
+BUNDLED WITH
+  4.0.6

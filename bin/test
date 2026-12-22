@@ -11,8 +11,10 @@
 # decides how they fall, so the same seed is the same run (tests/test_helper.rb).
 cd "$(dirname "$0")/.." || exit 1
 
+file="${1:-tests/all_tests.rb}"
+file="${file#"$PWD"/}" # the engine wants it from the game folder
 seed="${2:-1}"
-out=$(./dragonruby . --test "${1:-tests/all_tests.rb}" --seed "$seed" 2>&1)
+out=$(./dragonruby . --test "$file" --seed "$seed" 2>&1)
 
 # Show just the test-relevant lines (the engine log is very noisy).
 echo "$out" | grep -E 'Running:|Passed\.|Failed\.|test\(s\)|No tests were found|EXCEPTION|Error' \
@@ -23,7 +25,11 @@ if echo "$out" | grep -q 'No tests were found'; then
   exit 1
 fi
 
+passed=$(echo "$out" | grep -oE '[0-9]+ test\(s\) passed' | grep -oE '^[0-9]+' | tail -1)
 failed=$(echo "$out" | grep -oE '[0-9]+ test\(s\) failed' | grep -oE '^[0-9]+' | tail -1)
+# The one line other tools know how to read (bin/mutate tells a failed test
+# from a run that never got as far as its tests by it).
+[ -n "$passed" ] && echo "$((passed + ${failed:-0})) examples, ${failed:-0} failures"
 if [ -n "$failed" ] && [ "$failed" -gt 0 ]; then
   echo "$out" | sed -n '/^- \[Game\] \*\*\* Failed/,$p' | grep -E 'Test name:' | sed 's/^.*Test name: /  /' >&2
   echo "bin/test: FAIL — $failed test(s) failed (seed $seed)" >&2
