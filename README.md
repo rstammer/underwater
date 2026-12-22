@@ -18,11 +18,15 @@ for the joy of learning how to make games.
 A 2D pixel-art sea, generated as you swim: sandbanks, kelp forests, reefs,
 jellyfish fields, a wreck, open blue water and the trenches under it, walkable
 islands with tunnel systems inside them, and a blue whale out in the clear
-water if you go looking. Thirty-nine species live in it, each in its own sea
+water if you go looking. No two islands are one shape: ridges, horns, table
+mountains, rows of stacks, and twins with a lagoon between them — some of
+those with a hole in the lagoon's floor that goes straight down into the rock. Thirty-nine species live in it, each in its own sea
 and depth band — the rarest of them at or below what your suit is rated for, so
 the last pages of the book cost real risk.
 
 <img width="49%" alt="An island at noon: a beach, palms and trees over a rock face, and a stall with surfboards beside it" src="media/island.png"> <img width="49%" alt="The open sea at dusk, the sun low in an orange and violet sky and its light broken up on the water" src="media/evening.png">
+
+<img width="49%" alt="A lagoon between the two halves of a twin island: a beach with palms and crabs on either side and the diver floating in the strait between them" src="media/lagoon.png"> <img width="49%" alt="Inside a hole in a lagoon's floor: a shaft of open water between two walls of ledged rock, the diver halfway down it" src="media/blue_hole.png">
 
 The sky is painted by the hour, the sea floor and the far ridges slide past
 each other as you swim, and down below you see as far as the water lets you:
