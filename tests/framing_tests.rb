@@ -7,7 +7,7 @@ class FramingTests
   def build_game(args)
     game = Game.new
     game.args = args
-    game
+    without_a_job(game)
   end
 
   # One fish, right where the frame closes onto.

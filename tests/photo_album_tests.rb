@@ -8,7 +8,7 @@ class PhotoAlbumTests
   def build_game(args)
     game = Game.new
     game.args = args
-    game
+    without_a_job(game)
   end
 
   def with_a_fish(args)

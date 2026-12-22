@@ -42,3 +42,13 @@ module GTK
     end
   end
 end
+
+# For a file that counts money and is not about the day's job. Which job a day
+# brings is rolled, and one that happens to want the very fish a test is
+# holding pays its fee on top of what the test is counting.
+def without_a_job(game)
+  def game.settle_assignment
+    0
+  end
+  game
+end

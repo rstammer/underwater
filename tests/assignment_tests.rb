@@ -348,8 +348,11 @@ class AssignmentTests
                               day: args.state.day, sector: sector }]
   end
 
+  # The first day that brings a job of this kind. A day's pool has a dozen or
+  # more kinds in it, so eighty days could go by without one — and in one sea
+  # in a few hundred they did.
   def job_of_kind(game, args, kind)
-    (1..80).each do |day|
+    (1..600).each do |day|
       args.state.day = day
       args.state.assignment = nil
       job = game.todays_assignment

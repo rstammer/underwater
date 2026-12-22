@@ -249,9 +249,8 @@ class ShotCardTests
     args.state.album = { species.key => :gut } # so it has a name to leak
     game.note_shot(species, :perfekt, 1)
 
-    game.running_messages.each do |row|
-      assert.false! row[:text].include?(species.name),
-                    "\"#{row[:text]}\" is still announcing the shot down at the foot"
-    end
+    said = game.running_messages.map { |row| row[:text] }
+    assert.false! said.any? { |text| text.include?(species.name) },
+                  "#{said.inspect} is still announcing the shot down at the foot"
   end
 end

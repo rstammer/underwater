@@ -6,7 +6,7 @@ class PhotographyTests
   def build_game(args)
     game = Game.new
     game.args = args
-    game
+    without_a_job(game)
   end
 
   # Down in the water at a known spot, with one fish right in front of him.

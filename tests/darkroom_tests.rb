@@ -9,7 +9,7 @@ class DarkroomTests
   def build_game(args)
     game = Game.new
     game.args = args
-    game
+    without_a_job(game)
   end
 
   def at_the_boat_with_a_roll(args, roll)

@@ -10,7 +10,7 @@ class FlockTests
   def build_game(args)
     game = Game.new
     game.args = args
-    game
+    without_a_job(game)
   end
 
   def at_the_boat(args)
