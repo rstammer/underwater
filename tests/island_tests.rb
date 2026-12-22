@@ -442,6 +442,70 @@ class IslandTests
     end
   end
 
+  # Where the fourth island lies is rolled from the world's seed, so "never"
+  # has to be asked of many seas and not of the one this test happens to get.
+  def island_rolls(game, args, seas: 400)
+    (1..seas).map do |seed|
+      args.state.world_seed = seed
+      [seed, game.roll_island_sectors]
+    end
+  end
+
+  # Two islands a sector apart are not two islands. Each is stamped over the
+  # segments it reaches, so the second overwrites the half of the first that it
+  # covers: in one sea in three the rolled island landed beside one the game
+  # sends you to, and the shop's market had a wall through the middle of it.
+  def test_no_segment_carries_two_islands(args, assert)
+    game = build_game(args)
+
+    island_rolls(game, args).each do |seed, sectors|
+      (-ISLAND_MAX_SECTOR - 3..ISLAND_MAX_SECTOR + 3).each do |index|
+        here = sectors.select { |sector| IslandWorld.covers?(sector, index) }
+        assert.true! here.length <= 1,
+                     "sea #{seed}: islands #{here.inspect} both reach into segment #{index}"
+      end
+    end
+  end
+
+  # The wreck's segment is placed by hand and takes the place of whatever was
+  # rolled there — an island over it would have that slice cut out of it.
+  def test_no_island_reaches_the_wreck(args, assert)
+    game = build_game(args)
+
+    island_rolls(game, args).each do |seed, sectors|
+      sectors.each do |sector|
+        assert.false! IslandWorld.covers?(sector, WreckWorld::SECTOR),
+                      "sea #{seed}: the island at #{sector} lies over the wreck"
+      end
+    end
+  end
+
+  # The fix may only move an island that was in the way: a career keeps its
+  # seed, and the sea it has been charting must not rearrange itself.
+  def test_a_roll_that_was_clear_stays_where_it_was(args, assert)
+    game = build_game(args)
+    fixed = [IslandWorld::HOME_SECTOR, IslandWorld::SHOP_SECTOR, IslandWorld::BEACH_SECTOR]
+
+    kept = 0
+    island_rolls(game, args).each do |seed, sectors|
+      args.state.world_seed = seed
+      first = game.roll_island_sector(game.world_rng(1))
+      next unless game.room_for_an_island?(first, fixed)
+
+      assert.equal! sectors.last, first, "sea #{seed}"
+      kept += 1
+    end
+    assert.true! kept > 100, "most seas had nothing wrong with them (#{kept} of 400)"
+  end
+
+  def test_the_fourth_island_still_turns_up_in_different_places(args, assert)
+    game = build_game(args)
+
+    places = island_rolls(game, args).map { |_seed, sectors| sectors.last }.uniq
+    assert.true! places.length >= 5, "only ever at #{places.sort.inspect}"
+    assert.true! places.any?(&:negative?) && places.any?(&:positive?), "east and west (#{places.sort.inspect})"
+  end
+
   # An island reaches into its neighbours now — that's the point — but the open
   # sea further out stays open sea.
   def test_an_island_reaches_into_its_neighbours_but_no_further(args, assert)

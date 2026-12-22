@@ -278,8 +278,23 @@ class Game
     rng = world_rng(1)
     sectors = [IslandWorld::HOME_SECTOR, IslandWorld::SHOP_SECTOR,
                IslandWorld::BEACH_SECTOR]
-    sectors << roll_island_sector(rng) until sectors.uniq.length == ISLAND_COUNT
-    sectors.uniq
+    until sectors.length == ISLAND_COUNT
+      sector = roll_island_sector(rng)
+      sectors << sector if room_for_an_island?(sector, sectors)
+    end
+    sectors
+  end
+
+  # Is there open sea for an island here? Each one is stamped over every
+  # segment it reaches, the last over the others — so two in one segment cut
+  # pieces out of each other, and one over a hand-built segment such as the
+  # wreck has that slice missing. A roll that lands in the way is simply rolled
+  # again; one that was clear stays where it always was.
+  def room_for_an_island?(sector, others)
+    IslandWorld.segments(sector).none? do |index|
+      StaticWorlds::REGISTRY.key?(index) ||
+        others.any? { |other| IslandWorld.covers?(other, index) }
+    end
   end
 
   def roll_island_sector(rng, nearest = ISLAND_MIN_SECTOR, furthest = ISLAND_MAX_SECTOR)

@@ -212,6 +212,12 @@ class IslandWorld
     first < segment + SCREEN_WIDTH && first + span + reach * 2 > segment
   end
 
+  # Every segment it reaches into. Never further than two from its own: half
+  # the widest island and its foot together come to less than that.
+  def self.segments(sector)
+    (sector - 2..sector + 2).select { |index| covers?(sector, index) }
+  end
+
   attr_reader :span, :peak, :sector, :form
 
   def initialize(world, sector)
